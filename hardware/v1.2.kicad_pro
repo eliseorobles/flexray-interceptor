@@ -490,7 +490,11 @@
       },
       {
         "netclass": "Supply3V3",
-        "pattern": "COIL_RTN"
+        "pattern": "K1_HI"
+      },
+      {
+        "netclass": "Supply3V3",
+        "pattern": "K2_HI"
       }
     ]
   },
