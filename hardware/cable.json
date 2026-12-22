@@ -1,0 +1,21 @@
+{
+  "title": "Example cable for board v1.2: BMW G05 with SAS module (link 1 only)",
+  "status": "Definition only. Not built, nothing measured.",
+  "sources": {"A": "plug A, goes into the SAS module", "B": "plug B, receives the car's plug", "plug": "the car's plug pin numbers"},
+  "convention": {"MOD": "SAS side (plug A)", "CAR": "car side, toward the body controller (plug B)", "M": "FlexRay minus, car pin 8 (FR_BM_3)", "P": "FlexRay plus, car pin 9 (FR_BP_3)"},
+  "connectors": {
+    "J1": {"board": "Molex 43045-0400 header 2x2, right angle (LCSC C122413)", "cable": "43025-0400 + terminals 43030-0007", "name": "LINK1",
+           "pins": {"1": {"net": "MOD1_M", "from": "A8"}, "2": {"net": "MOD1_P", "from": "A9"},
+                    "3": {"net": "CAR1_M", "from": "B8"}, "4": {"net": "CAR1_P", "from": "B9"}}},
+    "J2": {"board": "Molex 43650-0400 header 1x4, right angle (LCSC C277684)", "cable": "43645-0400 + terminals 43030-0007", "name": "PWR A + K-CAN",
+           "pins": {"1": {"net": "GND", "from": "loose"}, "2": {"net": "VIN_A_RAW", "from": "loose"},
+                    "3": {"net": "KCAN_L", "from": "A7"}, "4": {"net": "KCAN_H", "from": "A20"}}},
+    "J6": {"board": "Molex 43650-0400 header 1x4, right angle (LCSC C277684)", "cable": "43645-0400 + terminals 43030-0007", "name": "PWR B + IGN",
+           "pins": {"1": {"net": "GND", "from": "loose"}, "2": {"net": "VIN_B_RAW", "from": "loose"},
+                    "3": {"net": "IGN_IN", "from": "A3"}, "4": {"net": "NC_J6_4", "from": "none"}}},
+    "J3": {"board": "Molex 43045-0600 header 2x3, right angle (LCSC C127367)", "cable": "43025-0600 + terminals 43030-0007", "name": "LINK2 + AUX (not used on the G05)",
+           "pins": {"1": {"net": "AUX_L", "from": "none"}, "2": {"net": "MOD2_M", "from": "none"}, "3": {"net": "MOD2_P", "from": "none"},
+                    "4": {"net": "AUX_H", "from": "none"}, "5": {"net": "CAR2_M", "from": "none"}, "6": {"net": "CAR2_P", "from": "none"}}}
+  },
+  "bypass_plug": {"for": "J1", "joins": [[1, 3], [2, 4]], "part": "43020-0401 + male terminals 43031-0007"}
+}

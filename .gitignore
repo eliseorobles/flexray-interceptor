@@ -1,0 +1,19 @@
+__pycache__/
+check.log
+
+# KiCad
+*.kicad_prl
+*-backups/
+*.lck
+_autosave-*
+fp-info-cache
+
+# Routing and local tools
+*.dsn
+*.ses
+tools/freerouting/
+external/
+
+# Editors
+.idea/
+.vscode/

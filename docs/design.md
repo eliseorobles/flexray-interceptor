@@ -1,0 +1,134 @@
+# Design
+
+Version 1.2. The values here come from datasheets and calculation. None of them has been measured on a built board.
+
+"v1" is CzokNorris's original Pico 2 board. "Link" is one FlexRay connection that the board can split into a **car side** and a **module side**. `KCAN` is the net name of the first CAN bus. The name comes from BMW's body CAN, but any CAN bus can be connected.
+
+## Goals
+
+1. Unpowered, hung or faulty means bypass: the car's own wiring is restored. The exceptions are listed in [safety.md](safety.md).
+2. The transmitters are off unless the hardware says that all is well (`HWOK`).
+3. USB alone never moves a relay and never powers the bus side of a transceiver.
+4. The FlexRay, relay and status LED pins stay the same as on v1 and in `pico-flexray`.
+5. One board serves cars that need one split link and cars that need two.
+
+## Power input
+
+Each of the two inputs (A on J2, B on J6) has the same chain:
+
+connector → 3 A slow-blow fuse → SMBJ24A surge clamp → 100 V Schottky diode → common 12 V rail
+
+- The diodes let either input fail alone, and they block reverse polarity.
+- The Schottky is rated for 100 V because negative transients would exceed a 40 V part.
+- Each input is measured *before* its diode. A 4.7 k bleed resistor keeps the diode's reverse leakage from making a missing input look present.
+- The ceramic capacitors C2 to C5 sit two in series, so one cracked part does not short the rail.
+
+## 5 V supply
+
+LMR51635XF synchronous converter, 400 kHz, forced PWM, 5.00 V nominal (53.6 k / 10.2 k). With every tolerance at its worst the output is 4.87 to 5.14 V, inside the 4.75 to 5.25 V that the transceivers need.
+
+| Load | Estimate |
+| --- | --- |
+| Two relay coils | 42 mA |
+| Four transceivers, sending | up to 160 mA |
+| Pico | 50 mA |
+| Total with logic | under 0.35 A |
+
+A synchronous part was chosen because the hot loop is then only the input capacitors and the chip. The layout follows figure 8-9 of the datasheet:
+
+| Pad centre to pad centre | Distance |
+| --- | --- |
+| 100 nF input capacitor to VIN | 1.6 mm |
+| Nearest 10 uF input capacitor to VIN | 3.6 mm |
+| Switch pin to inductor | 3.1 mm |
+| Feedback pin to its divider | 1.6 and 2.4 mm |
+
+![Top copper around the converter](images/buck_layout.png)
+
+The output voltage is sensed at an output capacitor through a separate track on the bottom layer. `check.py` verifies that nothing else draws current from that track.
+
+The inductor saturates at 4.6 A, below the converter's 6 A peak limit. This only matters with a shorted output.
+
+## 3.3 V
+
+Taken from the Pico's own regulator. The transceivers' logic supply and the Pico are therefore always powered together, which avoids back-feeding on USB power.
+
+## FlexRay
+
+Four TJA1082TT transceivers, one for each side of each link. The part is pin compatible with the NCV7383 on v1, and the schematic symbol still carries that name.
+
+- **ESD:** a DESD1CAN2SOQ on every pair, 2.7 mm (car side) or 7.3 to 8.1 mm (module side) from the connector pin. The track runs through the diode's pads.
+- **Routing:** 0.3 mm tracks with a 0.25 mm gap. P and M of a pair differ by at most 0.9 mm in length. The pair runs unbroken from the diode to the transceiver, and the relay contacts are short taps on it.
+- **Not done:** the pairs are not impedance controlled, and there are no common-mode chokes.
+
+## Bypass relay and termination
+
+One Omron G6K-2F-Y (5 V coil) per link:
+
+| Relay | Wire P | Wire M | Termination |
+| --- | --- | --- | --- |
+| Off (bypass) | car joined to module | car joined to module | none added |
+| On (split) | separated | separated | 100 ohm on each side, through the normally open contacts |
+
+v1 loads the bus with two 100 ohm resistors all the time. Here they hang on open contacts until the link is split. A split termination with a capacitor to ground was left out, because the capacitor would load one wire in bypass.
+
+A diode plus a 12 V zener across each coil lets the current fall quickly. The release is the fail-safe path, so a faster release was worth the extra part.
+
+Each coil has its own MOSFET, and both return to ground through a second one, Q4. A single shorted coil driver can then not hold a link split once `BGE` is low. Q4 is driven by `BGE` rather than by `HWOK`: with `HWOK`, a shorted driver would split the link as soon as the supplies came up.
+
+## Supervision
+
+**Watchdog.** A TPS3430 window watchdog expects a falling edge from the Pico about every 96 ms. The safe window is roughly 75 to 116 ms with a 5 % capacitor. Too early, too late or nothing at all pulls `WDO` low for about 200 ms, which drops `HWOK` and, through jumper JP1, resets the Pico.
+
+**Voltage monitors.** An LM2901 compares four voltages with a 2.5 V reference:
+
+| Signal | Measures | On (rising) | Off (falling) | Used by |
+| --- | --- | --- | --- | --- |
+| `A_OK`, `B_OK` | each 12 V input | 10.4 V | 9.9 V | firmware |
+| `RAIL_OK` | 12 V rail | 10.4 V | 9.9 V | `HWOK` |
+| `V5_OK` | 5 V rail | 4.64 V | 4.52 V | `HWOK` |
+
+`RAIL_OK` and `V5_OK` are pulled up from 5 V, so they read low whenever 5 V is missing. The thresholds of `RAIL_OK` apply to the 12 V rail (TP10), after the input diode. At the connector they are about 0.3 to 0.5 V higher. With every tolerance at its worst, the 12 V channels switch on at 10.15 to 10.55 V and off at 9.69 to 10.10 V.
+
+The hardware needs one working input. The firmware should require both before it splits a link.
+
+**Gating.** A 74LVC1G11 makes `HWOK`, and a 74LVC08 makes `BGE` and the two relay signals.
+
+**USB only.** The watchdog's `SET1` pin comes from the 5 V rail. Without 12 V the watchdog is off, so flashing and bench work do not end in a reset loop. `SET1` is read back on GPIO 7, because an open resistor there would otherwise disable the watchdog silently.
+
+**Listen-only.** Bridging JP2 forces `HWOK` low. The board can then receive but not transmit or split a link.
+
+**Pull-downs.** The request lines use 4.7 k, not 100 k, because of RP2350 erratum E9: a released pin can stay near 2.2 V against a weak pull-down.
+
+## Comma connector
+
+J5 has the shape of USB-C but is **not a USB port**. It follows comma's OBD-C pinout:
+
+- 12 V through its own fuse F3, on A4 and A9. F3 has the same 3 A rating as F1 and F2, so with only one input connected, a short in the comma cable may blow F1 or F2 first. The tracks at the connector narrow to 0.25 to 0.3 mm, so they are not meant for a lasting overload.
+- `KCAN` on A2/A3 and a second CAN bus, `AUX`, on A11/A10, both without termination on the board
+- Ignition on SBU2, pulled low when the ignition is on
+
+FlexRay data reaches the comma device over the Pico's own USB port.
+
+## Stackup
+
+| Layer | Use |
+| --- | --- |
+| F.Cu | parts, power, car side pairs |
+| In1.Cu | solid ground plane |
+| In2.Cu | ground, both CAN pairs, coil and termination links |
+| B.Cu | ground, module side pairs, signals |
+
+Designed for JLCPCB's JLC04161H-7628 stackup, with 0.2 mm between F.Cu and In1.Cu.
+
+## What changed from v1
+
+| v1 | v1.2 |
+| --- | --- |
+| One 12 V input without a fuse | Two inputs, each with fuse, clamp and diode |
+| Linear 5 V regulator that runs hot | Synchronous converter |
+| Termination always on the bus | Termination only while split |
+| Relays and transmitters driven by the Pico directly | Driven through hardware gates |
+| No external watchdog | Window watchdog and voltage monitors |
+| No ESD protection on the bus | ESD diodes on every pair |
+| OLED display and CAN controller | Removed |

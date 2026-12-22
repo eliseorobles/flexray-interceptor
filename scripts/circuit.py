@@ -1,0 +1,331 @@
+"""Board v1.2: the circuit as data. Single source for the schematic, the PCB and the checks.
+
+Read docs/design.md first. Each part: reference, symbol (KiCad library id, or "custom:<name>"),
+value, footprint, LCSC number ("" = not chosen yet), and pin -> net. Multi-unit symbols list
+their pins for all units in one dict. Nets that start with "NC_" are deliberately unconnected.
+
+"v1" in the notes is the original Pico 2 board by CzokNorris that this design starts from. Pin assignments of KiCad
+library symbols were read from the KiCad 9 libraries. Status: drawn and routed, not built or tested.
+"""
+
+R0603 = "Resistor_SMD:R_0603_1608Metric"
+C0603 = "Capacitor_SMD:C_0603_1608Metric"
+C0805 = "Capacitor_SMD:C_0805_2012Metric"
+C1206 = "Capacitor_SMD:C_1206_3216Metric"
+SOT23 = "Package_TO_SOT_SMD:SOT-23"
+LED0603 = "LED_SMD:LED_0603_1608Metric"
+TP = "TestPoint:TestPoint_Pad_D1.5mm"
+
+PARTS = []
+BLOCK = "?"
+
+
+def block(name):
+    global BLOCK
+    BLOCK = name
+
+
+def part(ref, symbol, value, footprint, pins, lcsc="", note=""):
+    PARTS.append(dict(ref=ref, symbol=symbol, value=value, footprint=footprint,
+                      pins={str(k): v for k, v in pins.items()}, lcsc=lcsc, note=note, block=BLOCK))
+
+
+def R(ref, value, a, b, lcsc="", fp=R0603, note=""):
+    part(ref, "Device:R", value, fp, {1: a, 2: b}, lcsc, note)
+
+
+def C(ref, value, a, b, lcsc="", fp=C0603, note=""):
+    part(ref, "Device:C", value, fp, {1: a, 2: b}, lcsc, note)
+
+
+def TPt(ref, net):
+    part(ref, "Connector:TestPoint", net, TP, {1: net})
+
+
+# ---------------------------------------------------------------- 1. power input
+block("Power input")
+part("J2", "Connector_Generic:Conn_01x04", "Micro-Fit 1x4 PWR A + K-CAN",
+     "Connector_Molex:Molex_Micro-Fit_3.0_43650-0400_1x04_P3.00mm_Horizontal",
+     {1: "GND", 2: "VIN_A_RAW", 3: "KCAN_L", 4: "KCAN_H"}, "C277684")
+part("J6", "Connector_Generic:Conn_01x04", "Micro-Fit 1x4 PWR B + IGN",
+     "Connector_Molex:Molex_Micro-Fit_3.0_43650-0400_1x04_P3.00mm_Horizontal",
+     {1: "GND", 2: "VIN_B_RAW", 3: "IGN_IN", 4: "NC_J6_4"}, "C277684",
+     "pin 4 open on purpose: J2 and J6 are the same connector, and a swapped J2 plug must not meet GND on KCAN_H")
+for side, f, tvs, d, bleed in (("A", "F1", "D1", "D2", "R1"), ("B", "F2", "D3", "D4", "R2")):
+    part(f, "Device:Fuse", "3A slow-blow 32V 1206", "Fuse:Fuse_1206_3216Metric",
+         {1: f"VIN_{side}_RAW", 2: f"VIN_{side}"}, "", "Bourns SF-1206S300-2, slow blow (LCSC number from the table below)")
+    part(tvs, "Device:D_Zener", "SMBJ24A", "Diode_SMD:D_SMB", {1: f"VIN_{side}", 2: "GND"}, "",
+         "unidirectional TVS, cathode on the input")
+    part(d, "Device:D_Schottky", "SS510 (100V 5A)", "Diode_SMD:D_SMC", {1: "12V_SYS", 2: f"VIN_{side}"}, "")
+    R(bleed, "4.7k", f"VIN_{side}", "GND", fp="Resistor_SMD:R_1206_3216Metric", note="bleed: diode leakage must not fake a present input; 0.14 W at a 26 V jump start, so 1206 (0.25 W)")
+part("C1", "Device:C_Polarized", "220uF 50V", "Capacitor_SMD:CP_Elec_10x10.5",
+     {1: "12V_SYS", 2: "GND"}, "C242073")
+C("C2", "1uF 50V", "12V_SYS", "CMID1", fp=C0805)
+C("C3", "1uF 50V", "CMID1", "GND", fp=C0805)
+C("C4", "100nF 50V", "12V_SYS", "CMID2")
+C("C5", "100nF 50V", "CMID2", "GND")
+
+# ---------------------------------------------------------------- 2. 5 V buck (LMR51635XF)
+# Synchronous: no external diode, so the hot loop is only the input capacitors and the chip. Datasheet TI SLUSF64B. "XF" = 400 kHz, forced PWM. Soft start (4 ms) and compensation are internal.
+block("5 V buck")
+part("U1", "custom:LMR51635", "LMR51635XFDDCR", "Package_TO_SOT_SMD:TSOT-23-6",
+     {1: "BUCK_FB", 2: "12V_SYS", 3: "12V_SYS", 4: "GND", 5: "BUCK_SW", 6: "BUCK_BOOT"}, "C45262769",
+     "EN tied to VIN (datasheet 7.3.3)")
+C("C6", "10uF 50V", "12V_SYS", "GND", "C13585", C1206)
+C("C7", "10uF 50V", "12V_SYS", "GND", "C13585", C1206)
+C("C8", "100nF 50V", "12V_SYS", "GND")
+C("C9", "100nF", "BUCK_BOOT", "BUCK_SW", note="CBOOT 0.1 uF (datasheet)")
+R("R4", "53.6k 1%", "5V", "BUCK_FB", note="RFBT, datasheet table 8-2")
+R("R5", "10.2k 1%", "BUCK_FB", "GND", note="RFBB, 0.8 V x (1 + 53.6/10.2) = 5.00 V; 4.87-5.14 V with every tolerance (transceiver VCC 4.75-5.25 V)")
+part("L1", "Device:L", "10uH Isat>=3A", "Inductor_SMD:L_Bourns_SRN6045TA", {1: "BUCK_SW", 2: "5V"}, "",
+     "ripple about 0.8 A p-p at 14 V in; saturates at 4.6 A, below the 6 A peak limit: only matters with a shorted output")
+for _c in ("C11", "C12", "C14", "C15", "C16"):
+    C(_c, "22uF 25V", "5V", "GND", "C12891", C1206, note="5 x 22 uF: about 75 uF after DC bias (assumed 15 uF each); table 8-2 wants 2 x 33 uF after derating")
+part("LED3", "Device:LED", "green 5V", LED0603, {1: "LED3_K", 2: "5V"})
+R("R6", "2.2k", "LED3_K", "GND")
+
+# ---------------------------------------------------------------- 3. Pico 2 W
+block("Pico")
+part("U2", "MCU_Module:RaspberryPi_Pico", "Pico 2 W (socketed)", "Module:RaspberryPi_Pico_Common_THT", {
+    1: "UART_TX", 2: "UART_RX", 3: "GND", 4: "BGE_REQ", 5: "STBN", 6: "FR2_TXD", 7: "FR2_TXEN",
+    8: "GND", 9: "FR2_RXD", 10: "WD_SET1_RB", 11: "FR3_RXD", 12: "FR3_TXEN", 13: "GND", 14: "FR3_TXD",
+    15: "A_OK", 16: "B_OK", 17: "HWOK_RB", 18: "GND", 19: "IGN_SENSE", 20: "WDI", 21: "FR4_TXD",
+    22: "RELAY_REQ_1", 23: "GND", 24: "RELAY_REQ_2", 25: "LED1_A", 26: "LED2_A", 27: "FR4_RXD",
+    28: "GND", 29: "FR4_TXEN", 30: "RUN", 31: "FR1_RXD", 32: "FR1_TXEN", 33: "GND", 34: "FR1_TXD",
+    35: "NC_ADC_VREF", 36: "3V3", 37: "NC_3V3_EN", 38: "GND", 39: "VSYS", 40: "NC_VBUS"},
+    "", "two 1x20 female headers; GPIO as v1 / pico-flexray")
+part("D6", "Device:D_Schottky", "B5819W", "Diode_SMD:D_SOD-123", {1: "VSYS", 2: "5V"}, "",
+     "5 V to VSYS, as v1 (USB and board can both feed the Pico)")
+part("LED1", "Device:LED", "LED1 GP19", LED0603, {1: "LED1_K", 2: "LED1_A"})
+R("R7", "1k", "LED1_K", "GND")
+part("LED2", "Device:LED", "LED2 GP20", LED0603, {1: "LED2_K", 2: "LED2_A"})
+R("R8", "1k", "LED2_K", "GND")
+part("J7", "Connector_Generic:Conn_01x03", "UART", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+     {1: "GND", 2: "UART_TX", 3: "UART_RX"})
+C("C13", "10uF", "3V3", "GND", fp=C0805)
+
+# ---------------------------------------------------------------- 4. FlexRay transceivers
+block("FlexRay")
+SIDES = (  # ref, firmware channel, bus net prefix, ESD ref
+    ("U3", "FR1", "CAR1", "D7"), ("U4", "FR2", "MOD1", "D8"),
+    ("U5", "FR3", "CAR2", "D9"), ("U6", "FR4", "MOD2", "D10"))
+n = 50
+for ref, ch, bus, esd in SIDES:
+    part(ref, "custom:NCV7383", "NCV7383DB0R2G", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm", {
+        1: "3V3", 2: f"{ch}_TXD", 3: f"{ch}_TXEN", 4: f"{ch}_RXD", 5: "BGE", 6: "STBN",
+        7: f"NC_{ref}_SCK", 8: f"NC_{ref}_SDO", 9: f"NC_{ref}_CSN", 10: f"NC_{ref}_ERRN",
+        11: "GND", 12: f"{bus}_M", 13: f"{bus}_P", 14: "5V"}, "C904660",
+        "SPI pins open: latched mode by default (datasheet); ERRN unused as v1")
+    C(f"C{n}", "100nF", "5V", "GND", note=f"{ref} VCC")
+    C(f"C{n+1}", "4.7uF", "5V", "GND", "C19666", note=f"{ref} VCC bulk")
+    C(f"C{n+2}", "100nF", "3V3", "GND", note=f"{ref} VIO")
+    R(f"R{20 + (n - 50) // 3}", "10k", f"{ch}_TXEN", "3V3", note="TXEN high = transmitter off while the Pico pin floats")
+    part(esd, "custom:DESD1FLEX2SOQ", "DESD1FLEX2SOQ-7", SOT23,
+         {1: f"{bus}_P", 2: f"{bus}_M", 3: "GND"}, "", "pins 1/2 lines, 3 common (datasheet page 1)")
+    n += 3
+
+# ---------------------------------------------------------------- 5. supervision
+block("Supervision")
+part("U7", "Power_Supervisor:TPS3430WDRC", "TPS3430WDRCR", "Package_SON:VSON-10-1EP_3x3mm_P0.5mm_EP1.65x2.4mm", {
+    1: "3V3", 2: "WD_CWD", 3: "3V3", 4: "NC_WD_CRST", 5: "GND", 6: "WD_SET1", 7: "WDI",
+    8: "WDO", 9: "NC_WD_NC", 10: "3V3", 11: "GND"}, "C2870545",
+    "SET0=1; SET1 high with 5 V (window 1/2), low without 5 V (watchdog off); CRST open = 200 ms")
+C("C30", "1nF C0G", "WD_CWD", "GND", note="tWDU about 132 ms typ")
+C("C31", "100nF", "3V3", "GND")
+R("R30", "1k", "5V", "WD_SET1", note="low values on purpose: SET1 VIL is only 0.25 V, and on USB-only power the 5 V net is fed by D6's reverse leakage; 1.6 mA from 5 V")
+R("R31", "2.2k", "WD_SET1", "GND", note="3.44 V with 5 V present (VIH 0.8 V); with 5 V missing the net needs about 160 uA of leakage to reach 0.25 V")
+R("R35", "4.7k", "WD_SET1", "WD_SET1_RB", note="GP7 reads SET1: an open R30 would silently disable the watchdog; 4.7k keeps the total pull-down below 8.2k (RP2350 erratum E9)")
+R("R64", "100k", "WDI", "GND", note="WDI must not float (datasheet)")
+R("R32", "10k", "WDO", "3V3", note="WDO pull-up")
+part("JP1", "Jumper:SolderJumper_2_Bridged", "WDO->RUN", "Jumper:SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm",
+     {1: "WDO", 2: "RUN"}, "", "closed: watchdog resets the Pico. Open only for unmodified firmware with JP2")
+
+part("U8", "Comparator:LM2901", "LM2901", "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm", {
+    # unit 1: input A, unit 2: input B, unit 3: rail, unit 4: 5 V, unit 5: power
+    2: "A_OK", 4: "VREF", 5: "SNS_A",
+    1: "B_OK", 6: "VREF", 7: "SNS_B",
+    13: "RAIL_OK", 10: "VREF", 11: "SNS_RAIL",
+    14: "V5_OK", 8: "VREF", 9: "SNS_5V",
+    3: "CMP_VCC", 12: "GND"}, "", "open-collector; + input = sense, - input = VREF")
+R("R33", "470", "12V_SYS", "CMP_VCC", fp="Resistor_SMD:R_0805_2012Metric",
+  note="limits the zener current when the TVS clamps (LM2901 abs max 36 V, SMBJ24A clamps up to 38.9 V)")
+part("D22", "Device:D_Zener", "BZT52C27", "Diode_SMD:D_SOD-123", {1: "CMP_VCC", 2: "GND"}, "",
+     "27 V (25.1-28.9 V over tolerance): keeps the LM2901 supply below its 36 V abs max when the TVS clamps (worst case about 14-22 mA, up to 0.58 W for a pulse); no conduction at a 24-26 V jump start")
+C("C32", "100nF 50V", "CMP_VCC", "GND")
+part("U9", "custom:LM4040_SOT23", "LM4040-2.5", SOT23, {1: "VREF", 2: "GND", 3: "GND"}, "", "pin 3 tied to the anode, as the datasheet recommends near switching noise (SNOS633N)")
+R("R34", "10k", "CMP_VCC", "VREF", note="about 0.5-1.2 mA over 9-16 V (R33 drops 1-2 V)")
+for i, (sense, src, out, rt, rb, rh, pull, cl) in enumerate((
+        ("SNS_A", "VIN_A", "A_OK", "30k 1%", "10k 1%", "200k", "3V3", "D11"),
+        ("SNS_B", "VIN_B", "B_OK", "30k 1%", "10k 1%", "200k", "3V3", "D12"),
+        ("SNS_RAIL", "12V_SYS", "RAIL_OK", "30k 1%", "10k 1%", "200k", "PU5", "D13"),
+        ("SNS_5V", "5V", "V5_OK", "8.2k 1%", "10k 1%", "220k", "PU5", "D14"))):
+    base = 40 + 5 * i
+    R(f"R{base}", rt, src, sense, note="threshold about 10.4 V rising / 9.9 V falling" if i < 3 else "threshold about 4.64 V rising / 4.52 V falling")
+    R(f"R{base+1}", rb, sense, "GND")
+    R(f"R{base+2}", rh, out, sense, note="hysteresis")
+    if pull == "3V3":
+        R(f"R{base+3}", "10k", out, "3V3")
+    else:  # pulled up from 5 V through a divider: low whenever 5 V is missing
+        R(f"R{base+3}", "10k", "5V", out)
+        R(f"R{base+4}", "20k", out, "GND")
+    C(f"C{35 + i}", "100nF", sense, "GND", note="filter: no HWOK drop on short spikes")
+    part(cl, "Device:D_Schottky", "BAT54", "Diode_SMD:D_SOD-323", {1: sense, 2: "GND"}, "",
+         "keeps the comparator input above -0.3 V")
+part("JP2", "Jumper:SolderJumper_2_Open", "LISTEN", "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm",
+     {1: "RAIL_OK", 2: "GND"}, "", "closed: HWOK forced low, board can only listen")
+
+part("U10", "74xGxx:74LVC1G11", "74LVC1G11", "Package_TO_SOT_SMD:SOT-23-6",
+     {1: "WDO", 3: "RAIL_OK", 6: "V5_OK", 4: "HWOK", 5: "3V3", 2: "GND"}, "")
+C("C33", "100nF", "3V3", "GND")
+R("R60", "1k", "HWOK", "HWOK_RB")
+part("U11", "74xx:74LS08", "74LVC08", "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm", {
+    1: "BGE_REQ", 2: "HWOK", 3: "BGE",
+    4: "RELAY_REQ_1", 5: "BGE", 6: "RELAY_1",
+    9: "RELAY_REQ_2", 10: "BGE", 8: "RELAY_2",
+    12: "HWOK", 13: "HWOK", 11: "HWOK_LED",
+    14: "3V3", 7: "GND"}, "", "74LVC08 (3.3 V); symbol from 74LS08, same pinout")
+C("C34", "100nF", "3V3", "GND")
+R("R61", "4.7k", "BGE_REQ", "GND", note="strong pull-down (RP2350 erratum E9)")
+part("LED4", "Device:LED", "HWOK", LED0603, {1: "LED4_K", 2: "HWOK_LED"})
+R("R65", "1k", "LED4_K", "GND")
+for i, net in ((5, "RELAY_1"), (6, "RELAY_2")):
+    part(f"LED{i}", "Device:LED", net, LED0603, {1: f"LED{i}_K", 2: net})
+    R(f"R{61 + i}", "1k", f"LED{i}_K", "GND")
+R("R62", "4.7k", "RELAY_REQ_1", "GND")
+R("R63", "4.7k", "RELAY_REQ_2", "GND")
+for i, net in enumerate(("12V_SYS", "5V", "3V3", "HWOK", "WDI", "WDO", "BGE", "RELAY_1", "RELAY_2", "GND")):
+    TPt(f"TP{10 + i}", net)
+
+# ---------------------------------------------------------------- 6. bypass relays
+block("Relays")
+# Relay:G6K-2 symbol: 1/8 coil (1 = +), 3 COM1, 2 NC1, 4 NO1, 6 COM2, 7 NC2, 5 NO2.
+for link, k, q in ((1, "K1", "Q1"), (2, "K2", "Q2")):
+    car, mod = f"CAR{link}", f"MOD{link}"
+    part(k, "Relay:G6K-2", "G6K-2F-Y DC5", "Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y", {
+        1: "5V", 8: f"{k}_COIL",
+        3: f"{car}_P", 2: f"{mod}_P", 4: f"{k}_T1",
+        6: f"{mod}_M", 7: f"{car}_M", 5: f"{k}_T2"}, "C2982926",
+        "unpowered: CAR-MOD joined; powered: split, each side terminated")
+    R(f"R{66 + 4*link}", "100 1%", f"{k}_T1", f"{car}_M", note="car-side termination when split")
+    R(f"R{67 + 4*link}", "100 1%", f"{k}_T2", f"{mod}_P", note="module-side termination when split")
+    part(q, "Transistor_FET:AO3400A", "AO3400A", SOT23, {1: f"{q}_G", 2: "COIL_RTN", 3: f"{k}_COIL"}, "C20917")
+    R(f"R{68 + 4*link}", "100", f"RELAY_{link}", f"{q}_G")
+    R(f"R{69 + 4*link}", "100k", f"{q}_G", "GND")
+    part(f"D{14 + 2*link - 1}", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: f"{k}_CLAMP", 2: f"{k}_COIL"}, "")
+    part(f"D{14 + 2*link}", "Device:D_Zener", "BZT52C12", "Diode_SMD:D_SOD-123", {1: f"{k}_CLAMP", 2: "5V"}, "",
+         "coil clamp: drain to 5 V + 12 V + 0.7 V, fast release")
+# Second switch in series with both relay drivers: a shorted Q1 or Q2, or a relay gate output stuck
+# high, no longer holds a link split once BGE is low. Gate from BGE, not HWOK: with HWOK a shorted Q1 would split the
+# link as soon as the supplies are good, before the firmware asks for anything.
+part("Q4", "Transistor_FET:AO3400A", "AO3400A", SOT23, {1: "Q4_G", 2: "GND", 3: "COIL_RTN"}, "C20917",
+     "common relay switch, on only while BGE is high")
+R("R78", "100", "BGE", "Q4_G")
+R("R79", "100k", "Q4_G", "GND")
+
+# ---------------------------------------------------------------- 7. connectors, comma port, ignition
+block("Connectors")
+part("J1", "Connector_Generic:Conn_02x02_Top_Bottom", "Micro-Fit 2x2 LINK1",
+     "Connector_Molex:Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal",
+     {1: "MOD1_M", 2: "MOD1_P", 3: "CAR1_M", 4: "CAR1_P"}, "C122413")
+part("J3", "Connector_Generic:Conn_02x03_Top_Bottom", "Micro-Fit 2x3 LINK2+AUX",
+     "Connector_Molex:Molex_Micro-Fit_3.0_43045-0600_2x03_P3.00mm_Horizontal",
+     {1: "AUX_L", 2: "MOD2_M", 3: "MOD2_P", 4: "AUX_H", 5: "CAR2_M", 6: "CAR2_P"}, "C127367")
+part("J5", "custom:USB_C_24", "OBD-C (NOT USB)", "Connector_USB:USB_C_Receptacle_Molex_105450-0101", {
+    "A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "S1": "GND",
+    "A4": "COMMA_12V", "A9": "COMMA_12V", "B4": "NC_J5_B4", "B9": "NC_J5_B9",
+    "A2": "KCAN_H", "A3": "KCAN_L", "A11": "AUX_H", "A10": "AUX_L",
+    "B2": "NC_J5_B2", "B3": "NC_J5_B3", "B11": "NC_J5_B11", "B10": "NC_J5_B10",
+    "A5": "NC_J5_CC1", "B5": "NC_J5_CC2", "A6": "NC_J5_A6", "A7": "NC_J5_A7", "B6": "NC_J5_B6", "B7": "NC_J5_B7",
+    "A8": "SBU1", "B8": "SBU2"}, "C134092", "CAN0 = K-CAN on A2/A3, CAN1 = AUX on A11/A10, as v1. VBUS only on A4/A9: a plug ties all its VBUS pins, so two contacts carry it in either orientation (about 2.5 A); B4/B9 open so SBU2 (B8) can escape between the pad rows.")
+part("F3", "Device:Fuse", "3A slow-blow 32V 1206", "Fuse:Fuse_1206_3216Metric", {1: "12V_SYS", 2: "COMMA_12V"},
+     "", "own fuse for the comma feed, right at J5; same rating as F1/F2, so with one input F1 or F2 may blow first")
+R("R80", "100", "SBU1", "GND", note="orientation for the panda, as v1")
+part("D20", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: "IGN", 2: "IGN_IN"}, "")
+R("R81", "10k", "IGN", "Q3_B", note="v1 used 100 ohm here (overloaded)")
+R("R82", "10k", "Q3_B", "GND")
+part("Q3", "Transistor_BJT:MMBT3904", "MMBT3904", SOT23, {1: "Q3_B", 2: "GND", 3: "Q3_C"}, "")
+R("R83", "1k", "Q3_C", "SBU2", note="ignition on = SBU2 low, as v1")
+R("R84", "10k", "IGN", "IGN_SENSE", note="9 V in = 2.7 V, above the RP2350 input-high level")
+R("R85", "4.7k", "IGN_SENSE", "GND", note="RP2350 erratum E9: pull-down below 8.2k with ignition off")
+part("D21", "Diode:BAT54S", "BAT54S", SOT23, {1: "GND", 2: "3V3", 3: "IGN_SENSE"}, "", "clamp to 0..3.3 V")
+for i, net in enumerate(("CAR1_P", "CAR1_M", "MOD1_P", "MOD1_M", "CAR2_P", "CAR2_M", "MOD2_P", "MOD2_M")):
+    TPt(f"TP{30 + i}", net)
+
+block("Power flags")
+# ERC only: tell KiCad these nets are driven (by connectors, the buck and the Pico's VSYS diode).
+for i, net in enumerate(("12V_SYS", "5V", "VSYS", "CMP_VCC")):
+    part(f"#FLG0{i + 1}", "power:PWR_FLAG", net, "", {1: net})
+
+block("Mechanical")
+for i in range(1, 5):
+    part(f"H{i}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {})
+
+# Part choices for JLCPCB assembly, all in stock there in December 2026. Key: (value, footprint name).
+# The NCV7383DB0R2G was out of stock and the TLE9222PX is no longer made: the TJA1082TT is used instead.
+# Its pin table (NXP TJA1082 Rev. 6, 2012-11-28) equals the NCV7383's pin for pin, including the
+# pull-ups/downs and SPI mode with SCSN/SCLK open; VCC undervoltage 4.5-4.729 V, so 5.00 V is fine.
+# DESD1FLEX2SOQ-7 is not at JLCPCB: DESD1CAN2SOQ-7 has the same SOT-23 pins (1, 2 lines, 3 common),
+# VRWM 24 V and 11 pF typical / 17 pF max (Diodes DS37366 Rev. 4-2).
+RENAME = {"NCV7383DB0R2G": "TJA1082TT", "DESD1FLEX2SOQ-7": "DESD1CAN2SOQ-7"}
+LCSC = {
+    ("100 1%", "R_0603_1608Metric"): "C22775", ("100", "R_0603_1608Metric"): "C22775",
+    ("100k 1%", "R_0603_1608Metric"): "C25803", ("100k", "R_0603_1608Metric"): "C25803",
+    ("10k 1%", "R_0603_1608Metric"): "C25804", ("10k", "R_0603_1608Metric"): "C25804",
+    ("1k", "R_0603_1608Metric"): "C21190", ("2.2k", "R_0603_1608Metric"): "C4190",
+    ("200k", "R_0603_1608Metric"): "C25811", ("20k", "R_0603_1608Metric"): "C4184",
+    ("220k", "R_0603_1608Metric"): "C22961", ("22k", "R_0603_1608Metric"): "C31850",
+    ("30k 1%", "R_0603_1608Metric"): "C22984", ("4.7k", "R_0603_1608Metric"): "C23162",
+    ("4.7k", "R_1206_3216Metric"): "C17936", ("470", "R_0805_2012Metric"): "C17710", ("49.9k 1%", "R_0603_1608Metric"): "C23184",
+    ("8.2k 1%", "R_0603_1608Metric"): "C25981", ("53.6k 1%", "R_0603_1608Metric"): "C23074",
+    ("10.2k 1%", "R_0603_1608Metric"): "C22772",
+    ("100nF 50V", "C_0603_1608Metric"): "C14663", ("100nF", "C_0603_1608Metric"): "C14663",
+    ("10nF", "C_0603_1608Metric"): "C1589", ("1nF C0G", "C_0603_1608Metric"): "C163508",
+    ("10uF", "C_0805_2012Metric"): "C15850", ("1uF 50V", "C_0805_2012Metric"): "C28323",
+    ("4.7uF", "C_0603_1608Metric"): "C19666", ("10uF 50V", "C_1206_3216Metric"): "C13585",
+    ("22uF 25V", "C_1206_3216Metric"): "C12891", ("220uF 50V", "CP_Elec_10x10.5"): "C242073",
+    # green (Vf about 3 V) only on 5 V; on 3.3 V through 1 k it would be dim, so red there
+    ("green 5V", "LED_0603_1608Metric"): "C2986059", ("HWOK", "LED_0603_1608Metric"): "C2286",
+    ("LED1 GP19", "LED_0603_1608Metric"): "C2286", ("LED2 GP20", "LED_0603_1608Metric"): "C2286",
+    ("RELAY_1", "LED_0603_1608Metric"): "C2286", ("RELAY_2", "LED_0603_1608Metric"): "C2286",
+    ("1N4148W", "D_SOD-123"): "C81598", ("B5819W", "D_SOD-123"): "C8598",
+    ("BAT54", "D_SOD-323"): "C7502694", ("BAT54S", "SOT-23"): "C47546",
+    ("BZT52C12", "D_SOD-123"): "C173429", ("BZT52C27", "D_SOD-123"): "C173421", ("SMBJ24A", "D_SMB"): "C123819",
+    ("SS510 (100V 5A)", "D_SMC"): "C123944",
+    ("DESD1CAN2SOQ-7", "SOT-23"): "C508188", ("MMBT3904", "SOT-23"): "C20526",
+    ("AO3400A", "SOT-23"): "C20917", ("LM4040-2.5", "SOT-23"): "C111866",
+    ("LM2901", "SOIC-14_3.9x8.7mm_P1.27mm"): "C7932", ("74LVC08", "SOIC-14_3.9x8.7mm_P1.27mm"): "C468253",
+    ("74LVC1G11", "SOT-23-6"): "C22046", ("10uH Isat>=3A", "L_Bourns_SRN6045TA"): "C2046332",
+    ("3A slow-blow 32V 1206", "Fuse_1206_3216Metric"): "C1972473",  # Bourns SF-1206S300-2, "Slow Blow" in its datasheet;
+    # 0437003.WR (C99539) is a fast-acting fuse (Littelfuse 437 datasheet title)
+    # C2982926 (same part) is "Standard Only" at JLCPCB; C47190 is accepted in Economic PCBA
+    ("G6K-2F-Y DC5", "Relay_DPDT_Omron_G6K-2F-Y"): "C47190",
+    ("LMR51635XFDDCR", "TSOT-23-6"): "C45262769",
+    ("TJA1082TT", "TSSOP-14_4.4x5mm_P0.65mm"): "C2674434",
+    ("TPS3430WDRCR", "VSON-10-1EP_3x3mm_P0.5mm_EP1.65x2.4mm"): "C2870545",
+    ("OBD-C (NOT USB)", "USB_C_Receptacle_Molex_105450-0101"): "C134092",
+    ("UART", "PinHeader_1x03_P2.54mm_Vertical"): "C49257",
+}
+for _p in PARTS:
+    _p["value"] = RENAME.get(_p["value"], _p["value"])
+    _key = (_p["value"], _p["footprint"].split(":")[-1])
+    if _key in LCSC:
+        _p["lcsc"] = LCSC[_key]
+
+
+def nets():
+    out = {}
+    for p in PARTS:
+        for pin, net in p["pins"].items():
+            out.setdefault(net, []).append((p["ref"], pin))
+    return out
+
+
+if __name__ == "__main__":
+    import collections
+    ns = nets()
+    print(len(PARTS), "parts,", len(ns), "nets")
+    for net, members in sorted(ns.items()):
+        if len(members) < 2 and not net.startswith("NC_"):
+            print("single-pin net:", net, members)
+    refs = collections.Counter(p["ref"] for p in PARTS)
+    print("duplicate refs:", [r for r, c in refs.items() if c > 1])
