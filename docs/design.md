@@ -16,10 +16,11 @@ Version 1.2. The values here come from datasheets and calculation. None of them 
 
 Each of the two inputs (A on J2, B on J6) has the same chain:
 
-connector → 3 A slow-blow fuse → SMBJ24A surge clamp → 100 V Schottky diode → common 12 V rail
+connector → 3 A slow-blow fuse → SMBJ33CA surge clamp → 100 V Schottky diode → common 12 V rail
 
 - The diodes let either input fail alone, and they block reverse polarity.
 - The Schottky is rated for 100 V because negative transients would exceed a 40 V part.
+- The clamp does not conduct at 35 V, the level of a load dump in a car with central suppression, nor with reversed polarity. It limits short pulses to about 53 V. The converter withstands 63 V, and the comparators sit behind a 27 V zener.
 - Each input is measured *before* its diode. A 4.7 k bleed resistor keeps the diode's reverse leakage from making a missing input look present.
 - The ceramic capacitors C2 to C5 sit two in series, so one cracked part does not short the rail.
 
@@ -47,6 +48,8 @@ A synchronous part was chosen because the hot loop is then only the input capaci
 
 The output voltage is sensed at an output capacitor through a separate track on the bottom layer. `check.py` verifies that nothing else draws current from that track.
 
+**Overvoltage cut-off.** U14 (LM2903) compares the 5 V rail with the 2.5 V reference. Above 5.33 V (5.20 to 5.46 V over tolerance) it pulls the converter's enable pin and `RAIL_OK` low. Its supply comes from the comparators' 12 V side through D27, because this kind of comparator pulls its output low while its supply is too low: fed from 5 V alone it would keep the converter from starting. D28 from 5 V keeps it alive when that supply is lost. The reference is gone then too, and U14 shuts the board down. After a trip it waits until 5 V has fallen to about 2 to 3 V, then the converter tries again. The enable pin sits on a divider (100 k / 49.9 k), which keeps it below U14's 36 V during a surge. From calculation and a simplified simulation, not measured: with an open feedback resistor the rail still peaks at about 6 V for a moment.
+
 The inductor saturates at 4.6 A, below the converter's 6 A peak limit. This only matters with a shorted output.
 
 ## 3.3 V
@@ -57,7 +60,7 @@ Taken from the Pico's own regulator. The transceivers' logic supply and the Pico
 
 Four TJA1082TT transceivers, one for each side of each link. The part is pin compatible with the NCV7383 on v1, and the schematic symbol still carries that name.
 
-- **ESD:** a DESD1CAN2SOQ on every pair, 2.7 mm (car side) or 7.3 to 8.1 mm (module side) from the connector pin. The track runs through the diode's pads.
+- **ESD:** an ESD2CAN24-Q1 (3 pF per line) on every pair, 2.7 mm (car side) or 7.3 to 8.1 mm (module side) from the connector pin. The track runs through the diode's pads.
 - **Routing:** 0.3 mm tracks with a 0.25 mm gap. P and M of a pair differ by at most 0.9 mm in length. The pair runs unbroken from the diode to the transceiver, and the relay contacts are short taps on it.
 - **Not done:** the pairs are not impedance controlled, and there are no common-mode chokes.
 
@@ -74,7 +77,22 @@ v1 loads the bus with two 100 ohm resistors all the time. Here they hang on open
 
 A diode plus a 12 V zener across each coil lets the current fall quickly. The release is the fail-safe path, so a faster release was worth the extra part.
 
-Each coil has its own MOSFET, and both return to ground through a second one, Q4. A single shorted coil driver can then not hold a link split once `BGE` is low. Q4 is driven by `BGE` rather than by `HWOK`: with `HWOK`, a shorted driver would split the link as soon as the supplies came up.
+Each coil has two switches, on opposite sides:
+
+| Switch | Part | On only while | Made by |
+| --- | --- | --- | --- |
+| Above the coil, from 5 V | Q4, Q5 (AO3401A) | `RELAY_REQ_n AND HWOK` | U12, U13 (74LVC1G38, open drain) |
+| Below the coil, to ground | Q1, Q2 (AO3400A) | `RELAY_n = RELAY_REQ_n AND BGE` | U11 (74LVC08) |
+
+With both switches on the same side, a coil wire that touches ground would hold the link split past all of them. The open-drain gates can only pull a switch on through their own ground pin, so a gate chip that loses its supply or ground leaves the relay off. The Pico reads on GPIO 19 whether an upper switch is on.
+
+`scripts/fault_sim.py` solves the coil circuit for 224 single faults: every open pin, shorts between the pins of small parts and between neighbouring pins of the gate chips, every net shorted to ground, 5 V or 3.3 V, and every stuck gate. In 25 of them a relay stays on in some situation where it should be off, always for one of three reasons:
+
+- `HWOK` itself is stuck high
+- one of the three inputs of `HWOK` is blind, so that one kind of fault goes unnoticed
+- a relay request is itself stuck high while the other link is in use
+
+It is a simple DC model and says nothing about timing. A welded relay contact is outside it. With `--pairs` it shorts every net to every other, also those that never come near each other. Then 60 of 573 faults remain without such a reason: mostly one link staying split while the other is in use, and six where a relay request touches an input of `HWOK` and holds it up.
 
 ## Supervision
 
@@ -92,11 +110,11 @@ Each coil has its own MOSFET, and both return to ground through a second one, Q4
 
 The hardware needs one working input. The firmware should require both before it splits a link.
 
-**Gating.** A 74LVC1G11 makes `HWOK`, and a 74LVC08 makes `BGE` and the two relay signals.
+**Gating.** A 74LVC1G11 makes `HWOK`, and a 74LVC08 makes `BGE` and the two relay signals. `HWOK` has a pull-down at every gate that listens to it (R94, R98, R99), so one broken track or via, or an open joint at its source, reads as "not OK". The requests reach the gates through 1 k (R95 to R97), so that `HWOK` wins if a solder bridge joins it to a request. The `BGE` pins of the transceivers are on `RELAY_1` and `RELAY_2`, so a transmitter is enabled only together with the relay of its own link.
 
 **USB only.** The watchdog's `SET1` pin comes from the 5 V rail. Without 12 V the watchdog is off, so flashing and bench work do not end in a reset loop. `SET1` is read back on GPIO 7, because an open resistor there would otherwise disable the watchdog silently.
 
-**Listen-only.** Bridging JP2 forces `HWOK` low. The board can then receive but not transmit or split a link.
+**Listen-only.** A cap on the header JP2 forces `HWOK` low. The board can then receive but not transmit or split a link.
 
 **Pull-downs.** The request lines use 4.7 k, not 100 k, because of RP2350 erratum E9: a released pin can stay near 2.2 V against a weak pull-down.
 
@@ -104,7 +122,7 @@ The hardware needs one working input. The firmware should require both before it
 
 J5 has the shape of USB-C but is **not a USB port**. It follows comma's OBD-C pinout:
 
-- 12 V through its own fuse F3, on A4 and A9. F3 has the same 3 A rating as F1 and F2, so with only one input connected, a short in the comma cable may blow F1 or F2 first. The tracks at the connector narrow to 0.25 to 0.3 mm, so they are not meant for a lasting overload.
+- 12 V through its own fuse F3 and an SMBJ24A clamp, on A4 and A9. F3 has the same 3 A rating as F1 and F2, so with only one input connected, a short in the comma cable may blow F1 or F2 first. The tracks at the connector narrow to 0.25 to 0.3 mm, so they are not meant for a lasting overload.
 - `KCAN` on A2/A3 and a second CAN bus, `AUX`, on A11/A10, both without termination on the board
 - Ignition on SBU2, pulled low when the ignition is on
 
@@ -129,6 +147,6 @@ Designed for JLCPCB's JLC04161H-7628 stackup, with 0.2 mm between F.Cu and In1.C
 | Linear 5 V regulator that runs hot | Synchronous converter |
 | Termination always on the bus | Termination only while split |
 | Relays and transmitters driven by the Pico directly | Driven through hardware gates |
-| No external watchdog | Window watchdog and voltage monitors |
+| No external watchdog | Window watchdog, voltage monitors and 5 V cut-off |
 | No ESD protection on the bus | ESD diodes on every pair |
 | OLED display and CAN controller | Removed |

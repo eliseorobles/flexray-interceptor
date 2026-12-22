@@ -2,16 +2,22 @@
 
 Test plan for the first boards. **None of it has been carried out yet.** The expected values are calculated.
 
-You need a multimeter and a bench supply with an adjustable current limit. A two-channel oscilloscope is needed from step 5.
+You need a multimeter and a bench supply with an adjustable current limit. A two-channel oscilloscope is needed from step 5, and for the overvoltage test in step 2.
+
+**Connecting 12 V:** use a plug on J2 (Molex 43645-0400) for input A and on J6 (43645-0300) for input B, pin 1 ground, pin 2 +12 V on both. Pre-crimped leads such as Molex 79758-0012, cut in the middle, need no crimp tool. TP10 is no substitute, because it bypasses the fuse and the diode. Check without power first: ground lead to TP19 about 0 ohm, 12 V lead to TP19 about 4.2 kohm, and about 0.3 to 0.5 V in diode mode from the 12 V lead (+) to TP10 (-).
+
+**Never connect a computer or a charger to J5.** It looks like USB-C but carries 12 V. "USB" below means the Pico's own port.
 
 ## 1. Without power
 
 - [ ] Compare the board with the renders of the [top](images/board_top.png) and the [bottom](images/board_bottom.png). Look for solder bridges at J5, U7 and the transceivers.
 - [ ] No short from `12V_SYS` (TP10), `5V` (TP11) or `3V3` (TP12) to ground (TP19).
-- [ ] J2 pins 3 and 4, and J3 pins 1 and 4, are open to all of those. The CAN pads of J5 sit 0.2 mm from its 12 V and ground pads.
+- [ ] J2 pins 3 and 4, and J3 pins 1 and 4, are open to all of those. The CAN pads of J5 sit 0.2 mm from its 12 V and ground pads. Pad A8 (SBU1) of J5 also sits next to 12 V: it must read about 100 ohm to ground and be open to 12 V.
 - [ ] J1 pins 1 to 4, and J3 pins 2, 3, 5 and 6, have no short to any of those. A high but finite reading is normal. A solder bridge at a transceiver would load the car's bus even in bypass.
 - [ ] J1: pins 1 to 3 and 2 to 4 are connected. Pins 1 to 2 and 3 to 4 are not shorted.
 - [ ] J3: pins 2 to 5 and 3 to 6 are connected. Pins 2 to 3 and 5 to 6 are not shorted.
+- [ ] Resistors that only matter when something else fails, measured in the empty Pico sockets: pins 4, 22 and 24 to ground 5.7 kohm, pin 17 to ground 3.4 kohm (4.2 or 6 means that one of R94, R98, R99 is missing), pin 25 to ground 4.7 kohm, pin 19 to ground about 4.1 kohm, pins 7, 12, 29 and 32 to pin 36 10 kohm.
+- [ ] Both ends of every small part are soldered (magnifier).
 - [ ] The moulded pin numbers of the plugs match the [pinout](cable.md).
 
 ## 2. 12 V without the Pico
@@ -19,12 +25,15 @@ You need a multimeter and a bench supply with an adjustable current limit. A two
 Take the Pico out of its sockets. A fault in the converter could otherwise destroy it.
 
 - [ ] Apply 12 V to input A with a 50 mA limit, then raise the limit slowly.
-- [ ] `5V` (TP11) reads **4.87 to 5.14 V**. Stop at any other value and look at R4, R5 and U1.
+- [ ] `5V` (TP11) reads **4.87 to 5.14 V**. Stop at any other value and look at R4, R5 and U1. If the rail hangs below 1 V, look at U14: its pin 8 must sit 1 to 3 V below the 12 V rail before 5 V rises.
+- [ ] Every hole of the empty Pico sockets stays below 3.6 V, except pin 39 (VSYS, close to the 5 V rail while the Pico is out). A solder bridge from a 9 V or 12 V pin would otherwise destroy the Pico.
 - [ ] Repeat with input B.
+- [ ] No relay clicks during this, and J1 pins 1 to 3 and 2 to 4 stay connected. One shorted switch or coil wire is not enough for a click, so a click means at least two faults. Step 6 finds single ones.
+- [ ] Overvoltage cut-off: hold a 47 k resistor in parallel with R90. The trip point falls to about 4.8 V, so the 5 V rail must switch off and try again, over and over. On a scope, `RAIL_OK` (JP2 pin 1) must drop at the trip, while 5 V is still above 4 V. Later it is low in any case, because it gets its high level from 5 V. Without the resistor the rail must stay on.
 
 ## 3. USB only
 
-Fit the Pico and connect only USB.
+Fit the Pico with its USB end toward the top edge of the board, pin 1 at the square pad. Turned round it can be destroyed. Connect only USB.
 
 - [ ] No relay clicks, and `HWOK` (TP13) is low.
 - [ ] `5V` stays below about 0.3 V.
@@ -40,17 +49,19 @@ Fit the Pico and connect only USB.
 ## 5. Watchdog
 
 - [ ] Kicks every 96 ms keep `WDO` (TP15) high.
-- [ ] Stop the kicks: `WDO` goes low, the Pico resets **once**, and the board recovers without a reset loop.
+- [ ] Stop the kicks: `WDO` goes low, `HWOK` (TP13) falls with it, the Pico resets **once**, and the board recovers without a reset loop.
 
 ## 6. Relays and gates
 
-- [ ] A relay request without `BGE_REQ` does nothing.
+- [ ] A relay request without `BGE_REQ` raises `COIL_SENSE` (GPIO 19) to about 3 V and moves no relay.
 - [ ] `BGE_REQ` alone moves no relay.
 - [ ] Both together split the link. J1 pins 1 to 2 and 3 to 4 then read about 100 ohm (measure with the bus disconnected).
 - [ ] Remove 12 V while a link is split, and measure the release time.
 - [ ] Stop the kicks while a link is split, and measure the time from the last kick until the contacts have closed.
-- [ ] With 12 V on and `BGE` (TP16) low, briefly join drain and source of Q1 (pins 3 and 2), then of Q2. The relay must not click. If it does, Q4 is shorted.
-- [ ] Bridge JP2: `HWOK` stays low, and no combination of requests moves a relay. Remove the bridge afterwards.
+- [ ] With 12 V on, no request and the supply limited to 150 mA, briefly join drain and source of Q1 (pins 3 and 2), then connect K1 pin 8 to ground, then join drain and source of Q4. The relay must not click in any of the three cases. Same for Q2, K2 and Q5.
+- [ ] With test firmware that keeps its requests whatever `HWOK` does: short Q1, split link 1, then put the cap on JP2. The relay must release. Same with Q4 shorted. (Stopping the kicks proves less: it also resets the Pico, which releases the relay by itself.)
+- [ ] With the cap on JP2, a relay request alone must leave `COIL_SENSE` low. With `BGE_REQ` and both relay requests on, TP16, TP17 and TP18 must stay below 0.4 V. This finds a lifted `HWOK` pin at U11.
+- [ ] Put the cap on JP2: `HWOK` stays low, and no combination of requests moves a relay. Remove the cap afterwards.
 
 ## 7. Converter
 

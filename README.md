@@ -9,6 +9,8 @@ A Raspberry Pi Pico 2 board that sits between two FlexRay nodes in a car, reads 
 > [!WARNING]
 > **Status: designed, not built, not tested.** No prototype has been made, and nothing here has been measured on hardware. The board is meant for research on a bench. It is not a safety product, it is not ASIL rated, and it must not be used to steer a car on public roads.
 
+**Reviewers wanted.** The current version is draft 2 (tag `v1.2-draft2`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
+
 ## The problem
 
 Many cars use FlexRay, a 10 Mbit/s bus, for chassis and driver assistance data. Research on these systems often needs to read that traffic, and sometimes to change it. To change a frame, the bus has to be cut and a device put in between. That makes the device a single point of failure: if it crashes, loses power or hangs, the link is gone.
@@ -37,8 +39,11 @@ flowchart LR
 The firmware can only *ask* for a split link. Separate logic decides:
 
 - `HWOK = watchdog OK AND 12 V OK AND 5 V OK`
-- `BGE = firmware request AND HWOK` enables the transmitters
-- `RELAY_n = firmware request AND BGE` opens the bypass of link *n*
+- `BGE = firmware request AND HWOK` is the general permission
+- `RELAY_n = firmware request AND BGE` enables the transmitters of link *n* and the lower switch of its relay
+- `firmware request AND HWOK`, made by a separate chip, closes the upper switch of the relay
+
+A relay moves only with both switches closed. They sit on opposite sides of the coil, so one shorted transistor, coil wire or gate cannot hold a link split.
 
 Without power, the relay contacts join the two sides directly, and the board adds no termination to the bus.
 
@@ -53,11 +58,11 @@ The board is not tied to one brand. It has two generic FlexRay links, two CAN pa
 | Area | Design |
 | --- | --- |
 | FlexRay | Two independent links, four TJA1082 transceivers, ESD protection at the connectors, pairs routed side by side |
-| Fail-safe | Normally closed relay per link, 100 ohm termination only while split, second series switch for both coils |
-| Supervision | TPS3430 window watchdog, four voltage comparators, hardware gating independent of the firmware |
+| Fail-safe | Normally closed relay per link, 100 ohm termination only while split, two switches per coil on opposite sides |
+| Supervision | TPS3430 window watchdog, four voltage comparators, 5 V over-voltage cut-off, hardware gating independent of the firmware |
 | Power | Two separate fused 12 V inputs with surge and reverse polarity protection, synchronous 5 V converter |
 | Other buses | Two CAN buses, 12 V and ignition passed to a [comma](https://comma.ai) device on an OBD-C connector |
-| Board | 100 x 100 mm, 4 layers, 149 placed parts, BOM and placement files for JLCPCB |
+| Board | 100 x 100 mm, 4 layers, 177 placed parts, BOM and placement files for JLCPCB |
 
 ## The board is code
 
@@ -75,12 +80,15 @@ flowchart LR
     C --> K
 ```
 
-`check.py` runs KiCad's ERC and DRC and then more than 30 checks of its own. It verifies, for example, that:
+`check.py` runs KiCad's ERC and DRC and then more than 40 checks of its own. It verifies, for example, that:
 
 - the netlists of the schematic and the board both match `circuit.py`
 - the unpowered relay contacts join P to P and M to M
 - transmitters and relays are driven only through the gates, with no other part on those nets
 - no load current runs through the converter's sense line
+- every part, value, part number and pin equals the accepted circuit in `circuit.lock.json`
+- the part values give the intended voltages, thresholds and times
+- no single open, short or stuck gate in the relay drive holds a link split without a documented reason (`fault_sim.py`, a simple DC model)
 
 The same checks run on every push, see [`.github/workflows/checks.yml`](.github/workflows/checks.yml).
 
@@ -108,6 +116,7 @@ docker run --rm --user root -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD":/work -w /wor
 
 | Document | Contents |
 | --- | --- |
+| [Changes and review](docs/changes.md) | What changed since the first draft, and questions for reviewers |
 | [Design](docs/design.md) | Every block, the values behind it, and the choices that were made |
 | [Safety](docs/safety.md) | Fault table, known weaknesses, what must be true before use |
 | [Firmware](docs/firmware.md) | Pin map and the rules the firmware has to follow |
@@ -118,7 +127,7 @@ docker run --rm --user root -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD":/work -w /wor
 ## Limits
 
 - No firmware is included. Existing firmware needs changes first, because it does not kick the watchdog ([details](docs/firmware.md)).
-- Converter stability, signal integrity, heat, EMC and surge energy have not been simulated or measured.
+- Converter stability, signal integrity, heat, EMC and surge energy have not been simulated or measured. The start-up and the overvoltage cut-off of the 5 V rail have only been calculated, and simulated with a simplified model that is not part of this repository.
 - Some single faults can still go unnoticed. They are listed in [Safety](docs/safety.md#known-weaknesses).
 
 ## Acknowledgements

@@ -7,12 +7,12 @@ All car connectors are Molex Micro-Fit 3.0. Pin numbers are Molex circuit number
 
 ## Board connectors
 
-| Pin | J1 link 1 (2x2) | J2 power A + CAN (1x4) | J3 link 2 + AUX CAN (2x3) | J6 power B + ignition (1x4) |
+| Pin | J1 link 1 (2x2) | J2 power A + CAN (1x4) | J3 link 2 + AUX CAN (2x3) | J6 power B + ignition (1x3) |
 | --- | --- | --- | --- | --- |
 | 1 | MOD1_M | GND A | AUX_L | GND B |
 | 2 | MOD1_P | +12 V A | MOD2_M | +12 V B |
 | 3 | CAR1_M | KCAN_L | MOD2_P | Ignition |
-| 4 | CAR1_P | KCAN_H | AUX_H | not connected |
+| 4 | CAR1_P | KCAN_H | AUX_H | |
 | 5 | | | CAR2_M | |
 | 6 | | | CAR2_P | |
 
@@ -21,12 +21,13 @@ All car connectors are Molex Micro-Fit 3.0. Pin numbers are Molex circuit number
 | Board | Header | Plug | Terminals |
 | --- | --- | --- | --- |
 | J1 | 43045-0400 | 43025-0400 | 43030-0007 (20 to 24 AWG) |
-| J2, J6 | 43650-0400 | 43645-0400 | 43030-0007 |
+| J2 | 43650-0400 | 43645-0400 | 43030-0007 |
+| J6 | 43650-0300 | 43645-0300 | 43030-0007 |
 | J3 | 43045-0600 | 43025-0600 | 43030-0007 |
 
 Plugs that can end up in the wrong place:
 
-- **J2 and J6 use the same housing.** Pin 4 of J6 is left open, so that the J2 plug in J6 cannot short the CAN bus to ground. The J6 plug in J2 puts the 12 V ignition signal on the comma device's CAN input. Mark both plugs clearly.
+- **J2 has four ways and J6 has three,** so the J2 plug does not fit into J6. Whether the smaller J6 plug can be forced into J2 has not been tried. It would put 12 V on the comma device's CAN input. Mark both plugs clearly.
 - **A 2x2 plug may fit into J3 with an offset.** The link in the car is then open, and its wires land on the wrong pins. If J3 is not used, cover it.
 
 ## Example: BMW G05 with SAS module

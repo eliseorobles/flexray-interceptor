@@ -4,16 +4,15 @@ Reviews, measurements, fixes and new ideas are all welcome. For a larger change,
 
 ## Where help is needed
 
-- **Layout and schematic review,** above all the 5 V converter and the FlexRay pairs
+- **Layout and schematic review:** [the open questions](docs/changes.md#what-a-reviewer-could-look-at)
 - **A first build** that follows the [bring-up plan](docs/bring-up.md), with measured results
 - **Firmware** that follows the [rules](docs/firmware.md#rules)
 - **Simulation** of the converter, the surge protection or the bus
 
 Ideas for the next revision:
 
-- Overvoltage protection on the 5 V rail
+- A 5 V cut-off that also stops a shorted converter switch
 - Let the Pico measure the 2.5 V reference and read back `BGE`
-- A pin header with a cap instead of the solder jumper for listen-only mode
 - ESD protection on the CAN lines
 - Relay feedback
 - A 2 A fuse for the comma port, so that it blows before the input fuses
@@ -23,10 +22,10 @@ Ideas for the next revision:
 You need KiCad 9 with its Python module and libraries. Routing also needs Docker and [Freerouting](https://github.com/freerouting/freerouting) 2.6.0 in `tools/freerouting/`.
 
 1. Edit `scripts/circuit.py`. It is the only source of parts and connections. New parts also need a place in `gen_sch.py` and `gen_pcb.py`.
-2. Draw the schematic again: `python3 scripts/gen_sch.py`
+2. Draw the schematic again: `python3 scripts/gen_sch.py`. Then accept the change: `python3 scripts/check.py --accept "what and why"` lists every difference from `circuit.lock.json` and stores the new circuit. Read the list: it should hold your change and nothing else.
 3. If the board changes: `sh scripts/route_until_ok.sh`. This **replaces** `hardware/v1.2.kicad_pcb` with a newly routed board, so edits made by hand in KiCad are lost.
 4. Run the checks: `python3 scripts/check.py`. It must report 0 failures.
-5. Update the order files: `python3 scripts/gen_fab.py`
+5. Update the order files: `python3 scripts/gen_fab.py`, then `python3 scripts/check.py --fab`
 6. Update the schematic PDF and the pictures: `python3 scripts/export_images.py --3d`. This needs `pdftoppm` (package `poppler-utils`), Pillow and the [KiCad 3D models](https://gitlab.com/kicad/libraries/kicad-packages3D). Leave out `--3d` to skip the large render.
 
 Small edits can also be made directly in KiCad's PCB editor. Copy them to `gen_pcb.py` as well, or they disappear the next time the board is generated.
