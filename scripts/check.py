@@ -2,9 +2,15 @@
 """Checks for board v1.2. Exit code 1 on any failure.
 
 1. KiCad ERC: only known, explained violations allowed.
-2. The netlist KiCad exports from the schematic equals circuit.py exactly.
-3. Board: pad nets, vias in pads, track widths, copper in the buck area, KiCad DRC.
-4. Design rules from docs/design.md, checked on the circuit (relays, gating, pull-ups, cable, firmware pins).
+2. The netlist KiCad exports from the schematic equals circuit.py exactly, and so do value, footprint and LCSC number
+   of every part in the schematic and on the board.
+3. Board: pad nets, vias in pads, track widths, ground plane, printed texts, copper in the buck area, KiCad DRC.
+4. Design rules from docs/design.md, checked on the circuit (relays, gating, pull-ups, cable, firmware pins), and the
+   voltages and times that follow from the part values.
+   circuit.lock.json holds the whole accepted circuit: every part, value, footprint, part number and pin, and the
+   rotations for the order files. ANY difference fails, until it is accepted on purpose with
+   python3 scripts/check.py --accept "reason" (prints what changed).
+5. With --fab: the order files in hardware/fab/ equal a fresh export of the board. Run it after gen_fab.py, before every order.
 """
 import json
 import os
@@ -88,6 +94,11 @@ def check_netlist(tmp):
         nodes = frozenset(m for m in members if not m[0].startswith("#"))
         if nodes:
             want.add((name, nodes))
+    comps = {}
+    for c in sexp.find(sexp.first(tree, "components"), "comp"):
+        fields = {sexp.first(f, "name")[1]: (f[2] if len(f) > 2 else "") for f in sexp.find(sexp.first(c, "fields") or [], "field")}
+        comps[sexp.first(c, "ref")[1]] = (sexp.first(c, "value")[1], sexp.first(c, "footprint")[1] if sexp.first(c, "footprint") else "", fields.get("LCSC", ""))
+    same_parts("schematic", comps)
     if sch_groups == want:
         ok(f"netlist: schematic equals circuit.py ({len(want)} nets)")
     else:
@@ -95,6 +106,20 @@ def check_netlist(tmp):
             fail(f"netlist: in circuit.py but not schematic: {x[0]} {sorted(x[1])[:6]}")
         for x in sorted(sch_groups - want)[:10]:
             fail(f"netlist: in schematic but not circuit.py: {x[0]} {sorted(x[1])[:6]}")
+
+
+def same_parts(where, comps):
+    """comps: ref -> (value, footprint, LCSC number)"""
+    bad = 0
+    for p in circuit.PARTS:
+        if p["ref"].startswith("#"):
+            continue
+        want, have = (p["value"], p["footprint"].split(":")[-1], p["lcsc"]), comps.get(p["ref"])
+        if have is None or (have[0], have[1].split(":")[-1], have[2]) != want:
+            bad += 1
+            fail(f"{where}: {p['ref']} is {have}, circuit.py says {want}")
+    if not bad:
+        ok(f"{where}: value, footprint and LCSC number of every part as in circuit.py")
 
 
 def check_drawing():
@@ -128,17 +153,20 @@ def resistors_between(a, b):
     return out
 
 
-# Every pin on the nets that decide whether a link is split, terminated or driven. One extra part here (a pull-up, a
-# bridge around a gate, a resistor across a pair) could defeat the bypass, so the lists are exact.
+# Every pin on the nets that decide whether a link is split, terminated or driven, or whether 5 V is cut off. One extra
+# part here (a pull-up, a bridge around a gate, a resistor across a pair) could defeat the bypass, so the lists are exact.
 SAFETY_NETS = {
-    "HWOK": "U10.4 R60.1 U11.2 U11.12 U11.13 TP13.1",
+    "HWOK": "U10.4 R60.1 R94.1 R98.1 R99.1 U11.2 U11.12 U11.13 TP13.1 U12.2 U13.2",
     "WDO": "U7.8 R32.1 JP1.1 U10.1 TP15.1",
-    "RAIL_OK": "U8.13 R52.1 R53.2 R54.1 JP2.1 U10.3",
+    "RAIL_OK": "U8.13 R52.1 R53.2 R54.1 JP2.1 U10.3 U14.1",
     "V5_OK": "U8.14 R57.1 R58.2 R59.1 U10.6",
-    "BGE_REQ": "U2.4 U11.1 R61.1", "BGE": "U11.3 U3.5 U4.5 U5.5 U6.5 U11.5 U11.10 R78.1 TP16.1",
-    "RELAY_REQ_1": "U2.22 U11.4 R62.1", "RELAY_1": "U11.6 R72.1 LED5.2 TP17.1", "Q1_G": "Q1.1 R72.2 R73.1",
-    "RELAY_REQ_2": "U2.24 U11.9 R63.1", "RELAY_2": "U11.8 R76.1 LED6.2 TP18.1", "Q2_G": "Q2.1 R76.2 R77.1",
-    "K1_COIL": "K1.8 Q1.3 D15.2", "K2_COIL": "K2.8 Q2.3 D17.2", "COIL_RTN": "Q1.2 Q2.2 Q4.3", "Q4_G": "Q4.1 R78.2 R79.1",
+    "BGE_REQ": "U2.4 R95.1", "BGE_RQ": "R95.2 U11.1 R61.1", "BGE": "U11.3 U11.5 U11.10 TP16.1",
+    "RELAY_REQ_1": "U2.22 R96.1", "RELAY_RQ_1": "R96.2 U11.4 R62.1 U12.1", "RELAY_1": "U11.6 R72.1 LED5.2 TP17.1 U3.5 U4.5", "Q1_G": "Q1.1 R72.2 R73.1",
+    "RELAY_REQ_2": "U2.24 R97.1", "RELAY_RQ_2": "R97.2 U11.9 R63.1 U13.1", "RELAY_2": "U11.8 R76.1 LED6.2 TP18.1 U5.5 U6.5", "Q2_G": "Q2.1 R76.2 R77.1",
+    "K1_COIL": "K1.8 Q1.3 D15.2", "K2_COIL": "K2.8 Q2.3 D17.2", "Q4_G": "Q4.1 U12.4 R78.1", "Q5_G": "Q5.1 U13.4 R79.1",
+    "K1_HI": "K1.1 Q4.3 D16.2 D24.2", "K2_HI": "K2.1 Q5.3 D18.2 D25.2",
+    "BUCK_EN": "U1.2 R88.2 R89.1 C40.1 U14.7 D26.1", "BUCK_FB": "U1.1 R4.2 R5.1",
+    "SNS_OV": "U14.2 U14.6 R90.2 R91.1 C42.1", "OV_REF": "U14.3 U14.5 R92.2 R93.1", "OV_VCC": "U14.8 C41.1 D27.1 D28.1", "VREF": "U8.4 U8.6 U8.8 U8.10 U9.1 R34.2 R92.1",
     "CAR1_P": "J1.4 D7.1 K1.3 U3.13 TP30.1", "CAR1_M": "J1.3 D7.2 K1.7 U3.12 R70.2 TP31.1",
     "MOD1_P": "J1.2 D8.1 K1.2 U4.13 R71.2 TP32.1", "MOD1_M": "J1.1 D8.2 K1.6 U4.12 TP33.1",
     "CAR2_P": "J3.6 D9.1 K2.3 U5.13 TP34.1", "CAR2_M": "J3.5 D9.2 K2.7 U5.12 R74.2 TP35.1",
@@ -150,11 +178,11 @@ SAFETY_NETS = {
 def check_safety_nets():
     before = len(failures)
     for net, want in SAFETY_NETS.items():
-        got, want = {".".join(m) for m in NETS.get(net, [])}, set(want.split())
+        got, want = {".".join(m) for m in NETS.get(net, []) if m[0][0] != "#"}, set(want.split())
         if got != want:
             fail(f"{net}: unexpected {sorted(got - want)}, missing {sorted(want - got)}")
     if len(failures) == before:
-        ok(f"nothing else is connected to the {len(SAFETY_NETS)} gating, coil and bus nets")
+        ok(f"nothing else is connected to the {len(SAFETY_NETS)} gating, coil, cut-off and bus nets")
 
 
 def check_rules():
@@ -174,14 +202,12 @@ def check_rules():
             ok(f"{k}: powered, car side and module side each get 100 ohm through NO contacts")
         else:
             fail(f"{k}: termination wiring wrong")
-        if pin(k, 1) != "5V":
-            fail(f"{k}: coil + must be on 5V")
 
     # Gating: BGE and relay drives only from the AND gate with HWOK
     # BGE = BGE_REQ AND HWOK; each relay = its request AND BGE (so a link is never split with
     # transmitters disabled, and nothing moves without HWOK)
-    gate = {"BGE": ("BGE_REQ", "HWOK", 3, 1, 2), "RELAY_1": ("RELAY_REQ_1", "BGE", 6, 4, 5),
-            "RELAY_2": ("RELAY_REQ_2", "BGE", 8, 9, 10)}
+    gate = {"BGE": ("BGE_RQ", "HWOK", 3, 1, 2), "RELAY_1": ("RELAY_RQ_1", "BGE", 6, 4, 5),
+            "RELAY_2": ("RELAY_RQ_2", "BGE", 8, 9, 10)}
     for out, (req, en, y, a, b) in gate.items():
         outputs = {"3", "6", "8", "11"}  # 74x08 gate outputs
         drivers = [m for m in NETS[out] if m[0] == "U11" and m[1] in outputs]
@@ -195,14 +221,57 @@ def check_rules():
             fail(f"Q{link} gate not driven from RELAY_{link}")
     if len(failures) == before:
         ok("relay MOSFETs driven only from the gated RELAY_n")
-    # second switch in series with both coils
-    if sorted(NETS["COIL_RTN"]) == [("Q1", "2"), ("Q2", "2"), ("Q4", "3")] and pin("Q4", 2) == "GND" \
-            and {pin("Q1", 3), pin("Q2", 3)} == {"K1_COIL", "K2_COIL"} \
-            and [r["value"] for r in resistors_between("BGE", pin("Q4", 1))] == ["100"] \
-            and [r["value"] for r in resistors_between(pin("Q4", 1), "GND")] == ["100k"]:
-        ok("both relay coils return to ground only through Q4, driven from BGE")
+    # two switches per coil on opposite sides: lower Q1/Q2 to ground, upper Q4/Q5 from 5 V with own gate chips
+    bad = 0
+    for link, k, ql, qh, u, dc, dz, ds in ((1, "K1", "Q1", "Q4", "U12", "D15", "D16", "D24"),
+                                           (2, "K2", "Q2", "Q5", "U13", "D17", "D18", "D25")):
+        want = {f"{k}_COIL": {(k, "8"), (ql, "3"), (dc, "2")}, f"{k}_HI": {(k, "1"), (qh, "3"), (dz, "2"), (ds, "2")},
+                f"{qh}_G": {(qh, "1"), (u, "4"), ("R78" if link == 1 else "R79", "1")}}
+        for net, members in want.items():
+            if set(NETS[net]) != members:
+                bad += 1
+                fail(f"{net}: {sorted(NETS[net])}, expected {sorted(members)}")
+        if pin(ql, 2) != "GND" or pin(qh, 2) != "5V" or P[qh]["value"] != "AO3401A" or P[u]["value"] != "74LVC1G38" \
+                or {pin(u, 1), pin(u, 2)} != {f"RELAY_RQ_{link}", "HWOK"} or (pin(u, 3), pin(u, 5)) != ("GND", "3V3") \
+                or [r["value"] for r in resistors_between("5V", f"{qh}_G")] != ["10k"]:
+            bad += 1
+            fail(f"{k}: upper or lower coil switch wired wrong")
+    if not bad:
+        ok("each relay coil has its own switch on both sides, the upper one from RELAY_REQ_n AND HWOK (U12, U13)")
+    import fault_sim
+    n, held = fault_sim.analyse()
+    unknown = [(c, " ".join(map(str, f)), k) for c, f, k in held if not fault_sim.known(c, f)]
+    if unknown or fault_sim.UNSETTLED or n < 150:
+        fail(f"relay faults that hold a link split: {unknown[:5]} (unsettled: {len(fault_sim.UNSETTLED)}, faults: {n})")
     else:
-        fail("Q4: the common relay switch is wired wrong")
+        ok(f"relay drive: {n} single faults simulated, every one that holds a relay has an accepted reason (fault_sim.known)")
+    if set(NETS["COIL_OR"]) == {("D24", "1"), ("D25", "1"), ("R86", "1")} and pin("U2", 25) == "COIL_SENSE" \
+            and [r["value"] for r in resistors_between("COIL_OR", "COIL_SENSE")] == ["2.2k"] \
+            and [r["value"] for r in resistors_between("COIL_SENSE", "GND")] == ["4.7k"]:
+        ok("COIL_SENSE: GP19 reads the upper coil switches through D24/D25")
+    else:
+        fail("COIL_SENSE wiring")
+    # over-voltage cut-off on 5 V
+    u14 = {n: pin("U14", n) for n in range(1, 9)}
+    div = [resistors_between("5V", "SNS_OV"), resistors_between("SNS_OV", "GND"), resistors_between("VREF", "OV_REF")]
+    if u14 == {1: "RAIL_OK", 2: "SNS_OV", 3: "OV_REF", 4: "GND", 5: "OV_REF", 6: "SNS_OV", 7: "BUCK_EN", 8: "OV_VCC"} \
+            and (pin("D27", 2), pin("D28", 2)) == ("CMP_VCC", "5V") \
+            and [[r["value"] for r in d] for d in div] == [["11.3k 1%"], ["10k 1%"], ["10k 1%"]] \
+            and (pin("D26", 1), pin("D26", 2)) == ("BUCK_EN", "OV_HOLD") and resistors_between("OV_REF", "OV_HOLD"):
+        ok("over-voltage: U14 pulls BUCK_EN and RAIL_OK low, and has its supply before 5 V rises")
+    else:
+        fail("over-voltage cut-off wired wrong")
+    if pin("U1", 2) == "BUCK_EN" and [r["value"] for r in resistors_between("12V_SYS", "BUCK_EN")] == ["100k 1%"] \
+            and [r["value"] for r in resistors_between("BUCK_EN", "GND")] == ["49.9k 1%"]:
+        ok("BUCK_EN: divider keeps it below U14's 36 V at a 53 V clamp")
+    else:
+        fail("BUCK_EN divider")
+    # surge clamps
+    if all(P[d]["value"] == "SMBJ33CA" for d in ("D1", "D3")) and P["D23"]["value"] == "SMBJ24A" \
+            and (pin("D23", 1), pin("D23", 2)) == ("COMMA_12V", "GND"):
+        ok("surge clamps: SMBJ33CA on both inputs, SMBJ24A for the comma behind F3")
+    else:
+        fail("surge clamps")
     # external pull-downs of Pico inputs stay below the 8.2k of RP2350 erratum E9 (IGN_SENSE with ignition off)
     r84, r85 = P["R84"], P["R85"]
     if r84["value"] == "10k" and r85["value"] == "4.7k" and r85["pins"] == {"1": "IGN_SENSE", "2": "GND"}:
@@ -213,18 +282,16 @@ def check_rules():
         ok("HWOK = WDO AND RAIL_OK AND V5_OK (U10)")
     else:
         fail("HWOK gate inputs wrong")
-    before = len(failures)
-    for ref, *_ in circuit.SIDES:
-        if pin(ref, 5) != "BGE":
-            fail(f"{ref} BGE not on gated BGE")
-    if len(failures) == before:
-        ok("all four transceivers take the gated BGE")
+    if {ref: pin(ref, 5) for ref, *_ in circuit.SIDES} == {"U3": "RELAY_1", "U4": "RELAY_1", "U5": "RELAY_2", "U6": "RELAY_2"}:
+        ok("transmitters are enabled per link, together with that link's relay")
+    else:
+        fail("transceiver BGE pins")
 
     # Pull-downs on requests, pull-ups on TXEN, RUN only via JP1
-    for req in ("BGE_REQ", "RELAY_REQ_1", "RELAY_REQ_2"):
-        rs = resistors_between(req, "GND")
-        if rs and rs[0]["value"].startswith("4.7k"):
-            ok(f"{req}: 4.7k pull-down")
+    for req, gate_side in (("BGE_REQ", "BGE_RQ"), ("RELAY_REQ_1", "RELAY_RQ_1"), ("RELAY_REQ_2", "RELAY_RQ_2")):
+        rs = resistors_between(gate_side, "GND")
+        if rs and rs[0]["value"].startswith("4.7k") and [x["value"] for x in resistors_between(req, gate_side)] == ["1k"]:
+            ok(f"{req}: 1k in series, 4.7k pull-down at the gate")
         else:
             fail(f"{req}: missing 4.7k pull-down")
     before = len(failures)
@@ -274,7 +341,7 @@ def check_rules():
     else:
         fail("Pico power path")
 
-    # LM2901 supply (SMBJ24A clamps up to 38.9 V; LM2901 abs max 36 V): a zener on CMP_VCC
+    # LM2901 supply (SMBJ33CA clamps up to 53.3 V; LM2901 abs max 36 V): a zener on CMP_VCC
     zs = [p for p in circuit.PARTS if p["symbol"] == "Device:D_Zener" and p["pins"]["1"] == "CMP_VCC" and p["pins"]["2"] == "GND"]
     r33 = P["R33"]
     if len(zs) == 1 and zs[0]["value"] == "BZT52C27" and r33["pins"] == {"1": "12V_SYS", "2": "CMP_VCC"} and r33["value"] == "470":
@@ -282,8 +349,185 @@ def check_rules():
     else:
         fail("LM2901 supply is not limited by R33 470 ohm and a 27 V zener")
 
+    check_lock()
+    check_values()
     check_cable()
     check_firmware_pins()
+
+
+DIODES = {  # ref: (cathode net, anode net)
+    "D2": ("12V_SYS", "VIN_A"), "D4": ("12V_SYS", "VIN_B"), "D6": ("VSYS", "5V"), "D11": ("SNS_A", "GND"), "D12": ("SNS_B", "GND"),
+    "D13": ("SNS_RAIL", "GND"), "D14": ("SNS_5V", "GND"), "D15": ("K1_CLAMP", "K1_COIL"), "D16": ("K1_CLAMP", "K1_HI"),
+    "D17": ("K2_CLAMP", "K2_COIL"), "D18": ("K2_CLAMP", "K2_HI"), "D20": ("IGN", "IGN_IN"), "D22": ("CMP_VCC", "GND"),
+    "D23": ("COMMA_12V", "GND"), "D24": ("COIL_OR", "K1_HI"), "D25": ("COIL_OR", "K2_HI"), "D26": ("BUCK_EN", "OV_HOLD"),
+    "D27": ("OV_VCC", "CMP_VCC"), "D28": ("OV_VCC", "5V"), "U9": ("VREF", "GND"),
+    "LED2": ("LED2_K", "LED2_A"), "LED3": ("LED3_K", "5V"), "LED4": ("LED4_K", "HWOK_LED"),
+    "LED5": ("LED5_K", "RELAY_1"), "LED6": ("LED6_K", "RELAY_2")}
+
+
+ACTIVE = {  # parts whose type the design depends on (open collector, open drain, polarity, thresholds)
+    "LMR51635XFDDCR": "U1", "TJA1082TT": "U3 U4 U5 U6", "TPS3430WDRCR": "U7", "LM2901": "U8", "LM4040-2.5": "U9", "74LVC1G11": "U10",
+    "74LVC08": "U11", "74LVC1G38": "U12 U13", "LM2903": "U14", "AO3400A": "Q1 Q2", "AO3401A": "Q4 Q5", "MMBT3904": "Q3",
+    "BZT52C12": "D16 D18", "BZT52C27": "D22", "SMBJ33CA": "D1 D3", "SMBJ24A": "D23", "ESD2CAN24DBZRQ1": "D7 D8 D9 D10",
+    "1N4148W": "D15 D17 D20 D24 D25 D26 D27 D28", "SS510 (100V 5A)": "D2 D4", "G6K-2F-Y DC5": "K1 K2",
+    "3A slow-blow 32V 1206": "F1 F2 F3"}
+
+
+RESISTORS = {  # both ends of every resistor that sets a level, a threshold or a default state
+    "R20": "FR1_TXEN 3V3", "R21": "FR2_TXEN 3V3", "R22": "FR3_TXEN 3V3", "R23": "FR4_TXEN 3V3", "R30": "5V WD_SET1",
+    "R31": "WD_SET1 GND", "R32": "WDO 3V3", "R33": "12V_SYS CMP_VCC", "R34": "CMP_VCC VREF",
+    "R35": "WD_SET1 WD_SET1_RB", "R40": "VIN_A SNS_A", "R41": "SNS_A GND", "R42": "A_OK SNS_A", "R43": "A_OK 3V3",
+    "R45": "VIN_B SNS_B", "R46": "SNS_B GND", "R47": "B_OK SNS_B", "R48": "B_OK 3V3", "R50": "12V_SYS SNS_RAIL",
+    "R51": "SNS_RAIL GND", "R52": "RAIL_OK SNS_RAIL", "R53": "5V RAIL_OK", "R54": "RAIL_OK GND", "R55": "5V SNS_5V",
+    "R56": "SNS_5V GND", "R57": "V5_OK SNS_5V", "R58": "5V V5_OK", "R59": "V5_OK GND", "R60": "HWOK HWOK_RB",
+    "R61": "BGE_RQ GND", "R62": "RELAY_RQ_1 GND", "R63": "RELAY_RQ_2 GND", "R64": "WDI GND", "R70": "K1_T1 CAR1_M",
+    "R71": "K1_T2 MOD1_P", "R72": "RELAY_1 Q1_G", "R73": "Q1_G GND", "R74": "K2_T1 CAR2_M", "R75": "K2_T2 MOD2_P",
+    "R76": "RELAY_2 Q2_G", "R77": "Q2_G GND", "R78": "Q4_G 5V", "R79": "Q5_G 5V", "R80": "SBU1 GND",
+    "R81": "IGN Q3_B", "R82": "Q3_B GND", "R83": "Q3_C SBU2", "R84": "IGN IGN_SENSE", "R85": "IGN_SENSE GND",
+    "R86": "COIL_OR COIL_SENSE", "R87": "COIL_SENSE GND", "R88": "12V_SYS BUCK_EN", "R89": "BUCK_EN GND",
+    "R90": "5V SNS_OV", "R91": "SNS_OV GND", "R92": "VREF OV_REF", "R93": "OV_REF OV_HOLD", "R94": "HWOK GND", "R98": "HWOK GND", "R99": "HWOK GND",
+    "R95": "BGE_REQ BGE_RQ", "R96": "RELAY_REQ_1 RELAY_RQ_1", "R97": "RELAY_REQ_2 RELAY_RQ_2"}
+
+
+def number(ref):
+    """'53.6k 1%' -> 53600.0, '100nF 50V' -> 1e-07"""
+    m = re.match(r"([\d.]+)\s*([pnumkM]?)", P[ref]["value"])
+    return float(m[1]) * {"": 1, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6}[m[2]]
+
+
+LOCK = SCRIPTS / "circuit.lock.json"
+
+
+def lock_data():
+    import gen_fab
+    return {"parts": {p["ref"]: [p["value"], p["symbol"], p["footprint"], p["lcsc"], p["pins"]] for p in circuit.PARTS},
+            "order files": {"rotation": [list(x) for x in gen_fab.ROTATION], "centred": list(gen_fab.THT_CENTRE),
+                            "shift": {k: list(v) for k, v in gen_fab.CPL_SHIFT.items()}, "sockets": repr(gen_fab.SOCKETS)}}
+
+
+def lock_diff():
+    import json
+    old, new = (json.loads(LOCK.read_text()) if LOCK.exists() else {"parts": {}}), json.loads(json.dumps(lock_data()))
+    out = []
+    for ref in sorted(set(old["parts"]) | set(new["parts"])):
+        a, b = old["parts"].get(ref), new["parts"].get(ref)
+        if a is None or b is None:
+            out.append(f"{ref} {'added' if a is None else 'removed'}")
+        elif a != b:
+            pins = [f"pin {k}: {a[4].get(k)} -> {b[4].get(k)}" for k in sorted(set(a[4]) | set(b[4])) if a[4].get(k) != b[4].get(k)]
+            out.append(f"{ref} " + ", ".join([f"{x} -> {y}" for x, y in zip(a[:4], b[:4]) if x != y] + pins))
+    if old.get("order files") != new["order files"]:
+        out.append("rotations or positions for the order files")
+    return out
+
+
+def accept(reason):
+    """Take the present circuit as the accepted one."""
+    import datetime
+    import json
+    changes = lock_diff()
+    print("\n".join(changes) or "nothing changed")
+    if changes:
+        history = json.loads(LOCK.read_text())["history"] if LOCK.exists() else []
+        history.append({"date": str(datetime.date.today()), "reason": reason, "changes": len(changes)})
+        LOCK.write_text(json.dumps({"history": history, **lock_data()}, indent=1) + "\n")
+        print(f"accepted: {len(changes)} changes")
+
+
+def check_lock():
+    changes = lock_diff()
+    for c in changes[:12]:
+        fail(f"differs from the accepted circuit (circuit.lock.json): {c}")
+    if not changes:
+        ok(f"circuit equals the accepted one in circuit.lock.json ({len(circuit.PARTS)} parts)")
+
+
+def check_values():
+    """What the values add up to. A changed value is only visible here: the netlist checks compare connections."""
+    v = number
+    div = lambda top, bottom: v(bottom) / (v(top) + v(bottom))  # noqa: E731
+
+    def monitor(top, bottom, hyst, supply, high):
+        """Rising and falling threshold of an LM2901 channel; its output is pulled to `high` volts through 6.7 k."""
+        g = 1 / v(top) + 1 / v(bottom)
+        up = 2.5 * (g + 1 / v(hyst)) * v(top)
+        rh = v(hyst) + 6667
+        down = (2.5 * (g + 1 / rh) - high / rh) * v(top) if supply != "5V" else 2.5 * (g + 1 / rh) / (1 / v(top) + 2 / 3 / rh)
+        return up, down
+
+    rail, five = monitor("R50", "R51", "R52", "12V", 3.33), monitor("R55", "R56", "R57", "5V", None)
+    twd = 77.4 * v("C30") * 1e6 + 0.055  # TPS3430 equation 4
+    limits = [
+        ("5 V output", 0.8 / div("R4", "R5"), 4.95, 5.05), ("over-voltage trip", 2.5 / div("R90", "R91"), 5.25, 5.40),
+        ("over-voltage filter, us", 1e6 * v("C42") / (1 / v("R90") + 1 / v("R91")), 0, 1.0),
+        ("restart level after a trip", (0.85 + (2.5 - 0.85) * v("R93") / (v("R92") + v("R93"))) / div("R90", "R91"), 1.5, 3.0),
+        ("12 V monitor on", rail[0], 10.2, 10.6), ("12 V monitor off", rail[1], 9.7, 10.1),
+        ("5 V monitor on", five[0], 4.60, 4.70), ("5 V monitor off", five[1], 4.48, 4.58),
+        ("input monitors equal the rail's", abs(div("R40", "R41") - div("R50", "R51")) + abs(div("R45", "R46") - div("R50", "R51")), 0, 1e-6),
+        ("watchdog time, s", twd, 0.12, 0.145), ("SET1 with 5 V", 5 * div("R30", "R31"), 2.5, 3.5),
+        ("EN at 12 V", 12 * div("R88", "R89"), 2.5, 6), ("EN at a 53.3 V clamp", 53.3 * div("R88", "R89"), 0, 30),
+        ("reference current at 9 V, mA", (8 - 2.5) / v("R34") * 1e3, 0.2, 5), ("COIL_SENSE high", 4.35 * div("R86", "R87"), 2.3, 3.4),
+        ("request at the gates", 3.3 * min(div("R95", "R61"), div("R96", "R62"), div("R97", "R63")), 2.3, 3.3),
+        ("ignition sense at 9 V", 8.3 * div("R84", "R85"), 2.3, 3.3), ("relay gate resistors", max(v("R72"), v("R76")), 50, 220),
+        ("upper switch pull-ups", max(v("R78"), v("R79")), 4700, 10000), ("HWOK pull-downs with R60", 1 / (1 / v("R94") + 1 / v("R98") + 1 / v("R99")) + v("R60"), 1000, 8200),
+        ("weakest single HWOK pull-down", max(v("R94"), v("R98"), v("R99")), 1000, 10000),
+        ("TXEN pull-ups", max(v(f"R{n}") for n in range(20, 24)), 4700, 10000)]
+    before = len(failures)
+    for name, x, lo, hi in limits:
+        if not lo <= x <= hi:
+            fail(f"value: {name} = {x:.4g}, allowed {lo} to {hi}")
+    for value, refs in ACTIVE.items():
+        for ref in refs.split():
+            if P[ref]["value"] != value:
+                fail(f"{ref} is {P[ref]['value']}, must be {value}")
+    for ref, want in RESISTORS.items():
+        if {pin(ref, 1), pin(ref, 2)} != set(want.split()):
+            fail(f"{ref} is between {pin(ref, 1)} and {pin(ref, 2)}, expected {want}")
+    for ref, want in DIODES.items():
+        if (pin(ref, 1), pin(ref, 2)) != want:
+            fail(f"{ref}: cathode, anode on {pin(ref, 1)}, {pin(ref, 2)}, expected {want}")
+        if ref[0] == "D" and not P[ref]["symbol"].startswith("Device:D"):
+            fail(f"{ref} is not a diode")
+    # every combination of LCSC number, value and package was looked up (lcsc_verified.json)
+    import json
+    seen = {tuple(x) for x in json.loads((SCRIPTS / "lcsc_verified.json").read_text())["parts"]}
+    for q in circuit.PARTS:
+        if q["lcsc"] and (q["lcsc"], q["value"], q["footprint"].split(":")[-1]) not in seen:
+            fail(f"{q['ref']}: {q['lcsc']} as {q['value']} in {q['footprint'].split(':')[-1]} is not in lcsc_verified.json")
+    if len(failures) == before:
+        ok(f"values: {len(limits)} voltages, times and levels in range, {len(DIODES)} diodes the right way round, LCSC numbers as looked up")
+
+
+def check_fab():
+    """fab/ equals a fresh export of the board: BOM, CPL and every gerber and drill file."""
+    import zipfile
+    import gen_fab
+    before = len(failures)
+    with tempfile.TemporaryDirectory() as t:
+        fresh = pathlib.Path(t) / "fab"
+        gen_fab.main(fresh, step=False)
+        for n in ("v1.2_bom_jlcpcb.csv", "v1.2_cpl_jlcpcb.csv"):
+            if (fresh / n).read_text().split() != (gen_fab.OUT / n).read_text().split():  # git may change the line ends
+                fail(f"fab/{n} is not what the board gives: run gen_fab.py")
+        a, b = (zipfile.ZipFile(d / "v1.2_gerbers.zip") for d in (fresh, gen_fab.OUT))
+
+        def body(z, n):
+            # dates and the KiCad build ("9.0.8" in the container, "9.0.8+dfsg-1" in Debian) are no difference
+            return [x for x in z.read(n).decode(errors="replace").splitlines()
+                    if not re.match(r"%TF\.(CreationDate|GenerationSoftware)|G04 Created|; DRILL file|; #@! TF\.(CreationDate|GenerationSoftware)", x)]
+
+        loose = gen_fab.OUT / "gerbers"
+        for n in a.namelist() if loose.is_dir() else []:
+            if not (loose / n).exists() or (loose / n).read_bytes() != b.read(n):
+                fail(f"fab/gerbers/{n} is not the file in the zip")
+        if sorted(a.namelist()) != sorted(b.namelist()):
+            fail("fab/v1.2_gerbers.zip holds other files than a fresh export")
+        else:
+            for n in a.namelist():
+                if body(a, n) != body(b, n):
+                    fail(f"fab/v1.2_gerbers.zip: {n} is not what the board gives")
+    if len(failures) == before:
+        ok("fab/: BOM, CPL, gerbers and drill files equal a fresh export of the board")
 
 
 def check_cable():
@@ -306,9 +550,9 @@ def check_cable():
     for ref in ("J2", "J6"):
         if pin(ref, 1) != "GND":
             bad.append(f"{ref}.1 must be GND")
-    # J2 and J6 are the same housing: a swapped plug must never put a CAN line on ground
-    if pin("J6", 4) == "GND" or "KCAN_H" in (pin("J6", 3), pin("J6", 4)):
-        bad.append("J6 pin 4 must not be GND (J2 plug swapped into J6)")
+    # J2 and J6 must be different housings, so that the two power plugs cannot be swapped
+    if len(P["J6"]["pins"]) != 3 or len(P["J2"]["pins"]) != 4 or P["J6"]["lcsc"] == P["J2"]["lcsc"]:
+        bad.append("J6 must be the 3-way and J2 the 4-way header")
     for b in bad:
         fail("cable: " + b)
     if not bad:
@@ -350,6 +594,88 @@ def check_firmware_pins():
         ok(f"Pico pins match smnogar/pico-flexray fix-dropouts ({len(expect)} signals)")
 
 
+# What each text printed at a connector promises: text -> (reference it must stand next to, nets that must be on it)
+SILK = {
+    "F": {"J1 LINK1": ("J1", "CAR1_P MOD1_P"), "J3 LINK2+AUX": ("J3", "CAR2_P MOD2_P AUX_H"), "J2 12V A": ("J2", "VIN_A_RAW"),
+          "J6 12V B+IGN": ("J6", "VIN_B_RAW IGN_IN"), "LISTEN": ("JP2", "RAIL_OK GND"), "WDO>RUN": ("JP1", "WDO RUN"),
+          "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2  2026-12": None, "RESEARCH ONLY - NOT ASIL": None},
+    "B": {"J1 LINK1 MOD-CAR": ("J1", "CAR1_P MOD1_P"), "J3 LINK2 + AUX": ("J3", "CAR2_P MOD2_P AUX_H"),
+          "J2 12V A + K-CAN": ("J2", "VIN_A_RAW KCAN_H"), "J6 12V B + IGN": ("J6", "VIN_B_RAW IGN_IN")}}
+
+
+def check_footprints():
+    """Pads on the board equal the KiCad library: place, size, shape, drill, and the mask and paste openings. Without this a
+    pad without solder mask opening or a hole that is too small passes, because the order files are made from the board."""
+    code = """
+import json, math, sys
+import pcbnew
+import circuit
+import gen_pcb
+b = pcbnew.LoadBoard(sys.argv[1])
+want = {p['ref']: p['footprint'] for p in circuit.PARTS}
+KEEP = [pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.F_Mask, pcbnew.B_Mask, pcbnew.F_Paste, pcbnew.B_Paste]
+def pads(f):
+    a, out = math.radians(f.GetOrientationDegrees()), []
+    for p in f.Pads():
+        d = p.GetPosition() - f.GetPosition()
+        um = [d.x * math.cos(a) - d.y * math.sin(a), d.x * math.sin(a) + d.y * math.cos(a), p.GetSize().x, p.GetSize().y,
+              p.GetDrillSize().x, p.GetDrillSize().y]
+        out.append((p.GetNumber(), p.GetAttribute(), p.GetShape(), tuple(p.IsOnLayer(la) for la in KEEP),
+                    round(p.GetOrientationDegrees() - f.GetOrientationDegrees()) % 180, tuple(round(v / 1000) for v in um)))
+    return sorted(out)
+bad = []
+for f in b.GetFootprints():
+    lib = gen_pcb.load_fp(want[f.GetReference()])
+    x, y = pads(f), pads(lib)
+    if len(x) != len(y) or any(p[:5] != q[:5] or any(abs(m - n) > 5 for m, n in zip(p[5], q[5])) for p, q in zip(x, y)):
+        bad.append(f.GetReference())
+print(json.dumps([len(list(b.GetFootprints())), bad]))
+"""
+    r = subprocess.run([sys.executable, "-c", code, str(PCB)], capture_output=True, text=True, timeout=600, cwd=SCRIPTS)
+    if not r.stdout.strip():
+        return fail("PCB: footprint comparison did not run: " + r.stderr[-200:])
+    count, bad = __import__("json").loads(r.stdout.strip().splitlines()[-1])
+    if bad:
+        fail(f"PCB: pads, holes, mask or paste differ from the KiCad library: {bad}")
+    else:
+        ok(f"PCB: pads, holes, mask and paste of all {count} footprints equal the KiCad library")
+
+
+def check_plane_and_text():
+    code = """
+import pcbnew, json, sys
+b = pcbnew.LoadBoard(sys.argv[1])
+plane = sum(z.GetFilledPolysList(pcbnew.In1_Cu).Area() for z in b.Zones() if z.GetNetname() == 'GND' and not z.GetIsRuleArea() and z.IsOnLayer(pcbnew.In1_Cu))
+e = b.GetBoardEdgesBoundingBox()
+texts = [[d.GetText(), 'F' if d.GetLayer() == pcbnew.F_SilkS else 'B', d.GetPosition().x, d.GetPosition().y]
+         for d in b.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT) and d.GetLayer() in (pcbnew.F_SilkS, pcbnew.B_SilkS)]
+near = {}
+for f in b.GetFootprints():
+    if f.GetReference() in ('J1', 'J2', 'J3', 'J5', 'J6', 'J7', 'JP1', 'JP2'):
+        ps = [p.GetPosition() for p in f.Pads() if p.GetNumber()]
+        near[f.GetReference()] = [sum(p.x for p in ps) / len(ps), sum(p.y for p in ps) / len(ps)]
+print(json.dumps([plane / (e.GetWidth() * e.GetHeight()), texts, near]))
+"""
+    r = run([sys.executable, "-c", code, str(PCB)])
+    share, texts, near = __import__("json").loads(r.stdout.strip().splitlines()[-1])
+    before = len(failures)
+    if share < 0.85:
+        fail(f"PCB: the ground plane on In1 covers only {share:.0%} of the board")
+    want = {(side, t) for side, d in SILK.items() for t in d}
+    have = {(side, t) for t, side, _x, _y in texts}
+    if have != want:
+        fail(f"PCB: silkscreen texts: unexpected {sorted(have - want)}, missing {sorted(want - have)}")
+    for t, side, x, y in texts:
+        rule = SILK[side].get(t)
+        if rule:
+            closest = min(near, key=lambda q: (near[q][0] - x) ** 2 + (near[q][1] - y) ** 2)
+            nets = set(P[rule[0]]["pins"].values())
+            if closest != rule[0] or not set(rule[1].split()) <= nets:
+                fail(f"PCB: the text '{t}' stands next to {closest}, belongs to {rule[0]} with {rule[1]}")
+    if len(failures) == before:
+        ok(f"PCB: solid ground plane on In1 ({share:.0%}), {len(texts)} printed texts stand at the right connectors")
+
+
 DRC_ALLOWED = {"silk_overlap", "silk_over_copper", "silk_edge_clearance", "starved_thermal"}
 
 
@@ -360,10 +686,12 @@ def check_pcb(tmp):
     # pad nets on the PCB equal circuit.py (run in a separate process: pcbnew is heavy)
     code = (
         "import pcbnew,json,sys;b=pcbnew.LoadBoard(sys.argv[1]);"
-        "print(json.dumps([[f.GetReference(),p.GetNumber(),p.GetNetname()] for f in b.GetFootprints() for p in f.Pads()]))"
+        "print(json.dumps([[[f.GetReference(),p.GetNumber(),p.GetNetname()] for f in b.GetFootprints() for p in f.Pads()],"
+        "{f.GetReference():[f.GetValue(),str(f.GetFPID().GetLibItemName()),f.GetFieldText('LCSC') if f.HasField('LCSC') else ''] for f in b.GetFootprints()}]))"
     )
     r = run([sys.executable, "-c", code, str(PCB)])
-    pads = json.loads(r.stdout.strip().splitlines()[-1])
+    pads, comps = __import__("json").loads(r.stdout.strip().splitlines()[-1])
+    same_parts("PCB", comps)
     got = {(ref, num): net for ref, num, net in pads if num}
     bad = 0
     for p in circuit.PARTS:
@@ -380,6 +708,8 @@ def check_pcb(tmp):
                 fail(f"PCB: {p['ref']} pad {num} is on '{have}', circuit.py says '{want}'")
     if not bad:
         ok("PCB: every pad on the net circuit.py gives it")
+    check_plane_and_text()
+    check_footprints()
     # no via may sit in an SMD pad (solder wicking), except the deliberate exposed-pad via of U7
     code2 = (
         "import pcbnew,sys;b=pcbnew.LoadBoard(sys.argv[1]);"
@@ -399,7 +729,11 @@ def check_pcb(tmp):
     # net class fails. Locked hand routes are deliberate (for example the 0.2 mm SBU2 channel).
     # The router may also lay copper in the buck area: list foreign copper there.
     r3 = run([sys.executable, str(SCRIPTS / "pcb_checks.py"), str(PCB)])
-    narrow, foreign = json.loads(r3.stdout.strip().splitlines()[-1])
+    narrow, foreign, gates = __import__("json").loads(r3.stdout.strip().splitlines()[-1])
+    if gates:
+        fail(f"PCB: one broken track or via of HWOK leaves these gates floating: {gates[:4]}")
+    else:
+        ok("PCB: no single broken track or via of HWOK leaves a relay gate floating")
     if narrow:
         fail(f"PCB: tracks narrower than their net class (net: mm): {narrow}")
     else:
@@ -422,6 +756,8 @@ def check_pcb(tmp):
 
 
 if __name__ == "__main__":
+    if "--accept" in sys.argv:
+        sys.exit(accept(sys.argv[sys.argv.index("--accept") + 1]))
     with tempfile.TemporaryDirectory() as t:
         t = pathlib.Path(t)
         check_erc(t)
@@ -429,6 +765,8 @@ if __name__ == "__main__":
         check_drawing()
         check_pcb(t)
     check_rules()
+    if "--fab" in sys.argv:
+        check_fab()
     print()
     print(f"{len(failures)} failure(s)")
     sys.exit(1 if failures else 0)

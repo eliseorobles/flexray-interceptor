@@ -42,14 +42,21 @@ FRONT_NAMED = ("J1", "J2", "J3", "J6")
 FRONT_NAMES = [("J1 LINK1", 11.5, 8.0, 0.9, 0), ("J3 LINK2+AUX", 8.0, 25.9, 0.9, 0),
                ("J2 12V A", 12.1, 54.5, 0.9, 90), ("J6 12V B+IGN", 12.1, 75.0, 0.9, 90)]
 LABELS = [  # text, x, y, size, rotation
-    ("OBD-C  NOT USB!", 60.0, 89.6, 0.9, 0),
-    ("FlexRay v1.2  2026-12", 40.0, 1.6, 1.0, 0),
+    ("OBD-C  NOT USB!", 67.5, 88.6, 0.9, 0),
+    ("FlexRay v1.2  2026-12", 57.0, 21.5, 1.0, 0),
     ("RESEARCH ONLY - NOT ASIL", 80.0, 98.6, 0.8, 0),
 ]
 
 
 # Reference names that would land on a neighbour: ref -> offset from the part, mm
-REF_OFFSET = {**{f"TP{n}": (2.6, 0.0) for n in range(30, 38)}, "F1": (4.3, -1.6), "F2": (4.3, -1.6)}
+REF_OFFSET = {**{f"TP{n}": (2.6, 0.0) for n in range(30, 38)}, "F1": (4.3, -1.6), "F2": (4.3, -1.6), "F3": (0.0, 3.4), "U12": (4.0, 2.4), "U13": (4.0, 2.4)}
+
+
+def drop_crumbs(board):
+    """Delete zero-length leftovers of the router and of trim_stubs."""
+    for t in list(board.GetTracks()):
+        if not isinstance(t, pcbnew.PCB_VIA) and t.GetLength() < 1000:  # < 1 um (exact 0 missed one)
+            board.Delete(t)
 
 
 def split_tees(board):
@@ -182,11 +189,10 @@ def gnd_h(board):
 def main():
     board = pcbnew.LoadBoard(str(PCB))
     board.GetDesignSettings().m_TrackMinWidth = mm(0.1)  # same as gen_pcb.py (JLCPCB minimum 0.09 mm)
-    for t in list(board.GetTracks()):  # zero-length leftovers from the router
-        if not isinstance(t, pcbnew.PCB_VIA) and t.GetLength() < 1000:  # < 1 um (exact 0 missed one)
-            board.Delete(t)
+    drop_crumbs(board)
     split_tees(board)
     trim_stubs(board)
+    drop_crumbs(board)  # trimming can leave a piece of length 0
     positions = {}
     for fp in board.GetFootprints():
         positions[fp.GetReference()] = fp.GetPosition()
@@ -208,9 +214,9 @@ def main():
     for s, x, y, size, rot in BACK_LABELS:
         t = text(board, s, x, y, size, rot, pcbnew.B_SilkS)
         t.SetMirrored(True)
-    for ref, label in (("JP1", "WDO>RUN"), ("JP2", "LISTEN")):  # jumper functions next to them
+    for ref, label, dx, dy in (("JP1", "WDO>RUN", 4.6, 0.0), ("JP2", "LISTEN", -4.3, 1.27)):  # jumper functions next to them
         c = positions[ref]
-        text(board, label, pcbnew.ToMM(c.x) + 4.6, pcbnew.ToMM(c.y), 0.8)
+        text(board, label, pcbnew.ToMM(c.x) + dx, pcbnew.ToMM(c.y) + dy, 0.8)
     filler = pcbnew.ZONE_FILLER(board)
     filler.Fill(board.Zones())
     stitch(board)

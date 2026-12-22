@@ -46,6 +46,7 @@ PLACEHOLDERS = {
     "Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal": microfit(-3.58, 6.58, -8.92, 0.99, 9.0, 2, 2),
     "Molex_Micro-Fit_3.0_43045-0600_2x03_P3.00mm_Horizontal": microfit(-3.58, 9.57, -8.92, 0.99, 9.0, 3, 2),
     "Molex_Micro-Fit_3.0_43650-0400_1x04_P3.00mm_Horizontal": microfit(-3.33, 12.32, -8.92, 0.98, 5.57, 4, 1),
+    "Molex_Micro-Fit_3.0_43650-0300_1x03_P3.00mm_Horizontal": microfit(-3.33, 9.32, -8.92, 0.98, 5.57, 3, 1),
     "USB_C_Receptacle_Molex_105450-0101": [box(-4.47, 4.47, -3.96, 4.5, 0, 3.2, METAL, 0.9, 0.8),
                                            box(-3.9, 3.9, 4.48, 4.52, 0.5, 2.7, (0.02, 0.02, 0.02))],
 }
@@ -95,6 +96,11 @@ def main():
             (t / f"{name}.wrl").write_text("#VRML V2.0 utf8\n" + "".join(shapes))
             text = re.sub(r'"\$\{KICAD9_3DMODEL_DIR\}/[^"]*' + re.escape(name) + r'\.step"', f'"{t}/{name}.wrl"', text)
         (t / "b.kicad_pcb").write_text(text)
+        # kicad-cli leaves out a part without a model and says nothing: stop instead of drawing an empty board
+        used = set(re.findall(r'"\$\{KICAD9_3DMODEL_DIR\}/([^"]+)"', text))
+        missing = sorted(m for m in used if not (pathlib.Path(MODELS) / m).exists())
+        if missing:
+            sys.exit(f"3D models missing in {MODELS}: " + ", ".join(missing))
         r = subprocess.run(["kicad-cli", "pcb", "render", str(t / "b.kicad_pcb"), "-D", f"KICAD9_3DMODEL_DIR={MODELS}", "-o", str(out),
                             "-w", "3200", "-h", "2100", "--quality", "high", "--floor", "--perspective", "--rotate", "-40,0,-30",
                             "--zoom", "0.66", "--background", "opaque", "--preset", "follow_pcb_editor"], capture_output=True, text=True)

@@ -16,4 +16,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check the schematic, the board and the design rules
-        run: python3 scripts/check.py
+        run: python3 scripts/check.py --fab

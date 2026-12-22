@@ -53,6 +53,15 @@ FIXED = {
     "C37": (59.55, 70.53, 0), "C38": (59.55, 73.07, 0),          # sense inputs U8 pins 11 and 9
     "C30": (48.9, 51.7, 180),                                    # watchdog timing, U7 pin 2
     "TP11": (44.9, 63.4, 0),       # 5 V test point at the buck output, away from the 3V3 one
+    # enable filter at U1 pin 2; over-voltage comparator below the buck, outside its hot loop
+    "C40": (30.3, 82.35, 180), "U14": (44.5, 86.7, 0), "C41": (49.75, 85.3, 0), "C42": (39.25, 86.07, 180),
+    "R90": (50.0, 87.2, 180), "R91": (50.0, 88.9, 0), "R92": (54.3, 87.2, 180),
+    "D27": (54.3, 85.0, 0), "D28": (53.85, 89.6, 0),           # its supply
+    "R94": (63.7, 49.2, 0),        # HWOK pull-down at U11 pin 2
+    "R95": (72.3, 53.5, 180), "R96": (72.3, 55.2, 180), "R97": (72.3, 56.9, 180),  # requests, right of U11
+    "R93": (39.0, 88.2, 180), "D26": (39.0, 90.6, 0), "R89": (39.0, 92.55, 0), "R88": (39.0, 94.15, 180),
+    "D23": (47.45, 92.6, 180),      # comma surge clamp right behind F3
+    "JP2": (95.5, 67.0, 0),        # LISTEN header at the board edge, easy to reach
 }
 
 # Transceivers: supply capacitors at their pins. VCC is pin 14 (top right), VIO pin 1 (top left).
@@ -72,7 +81,25 @@ PREROUTE = [
     ("12V_SYS", 1.5, [("D2", "1"), (31.8, 61.6), (24.8, 65.6), (24.8, 81.0), (27.2, 83.4), (27.2, 86.8), ("C1", "1")]),
     ("12V_SYS", 1.5, [("C1", "1"), (34.5, 82.2), ("C7", "1"), ("C6", "1")]),
     ("12V_SYS", 0.6, [("C7", "1"), ("C8", "1"), ("U1", "3")]),
-    ("12V_SYS", 0.4, [("U1", "2"), ("U1", "3")]),
+    # enable: out of the buck area on the bottom layer, under the input feed, to the over-voltage comparator
+    ("BUCK_EN", 0.2, [("U1", "2"), (33.0, 80.6), (32.3, 81.3), (32.3, 81.7)]),
+    ("BUCK_EN", 0.2, [("C40", "1"), (31.65, 82.35), (32.3, 81.7)]),
+    ("BUCK_EN", 0.2, [(32.3, 81.7), (32.3, 84.4), (32.5, 84.6), (36.9, 84.6)], "B"),
+    # over the top of U14 and between its pad rows to pin 7; RAIL_OK leaves pin 1 through a via
+    ("BUCK_EN", 0.2, [(36.9, 84.6), (37.6, 83.9), (43.6, 83.9), (44.4, 84.7), (44.4, 85.6), (44.87, 86.07), ("U14", "7")]),
+    ("RAIL_OK", 0.2, [("U14", "1"), (40.2, 84.8)]),
+    ("SNS_OV", 0.2, [("U14", "2"), (43.3, 86.1), (44.5, 87.34), ("U14", "6")]),
+    ("OV_REF", 0.2, [("U14", "3"), (43.3, 87.36), (44.5, 88.6), ("U14", "5")]),
+    ("HWOK", 0.2, [("U11", "2"), (62.3, 51.65), (62.3, 49.9), ("R94", "1")]),
+    ("BUCK_EN", 0.2, [(36.9, 84.6), (36.5, 85.0), (36.5, 92.475), ("R88", "2")]),
+    ("BUCK_EN", 0.2, [(36.5, 90.6), ("D26", "1")]), ("BUCK_EN", 0.2, [(36.5, 92.475), (36.575, 92.55), ("R89", "1")]),
+    ("OV_HOLD", 0.2, [("R93", "2"), ("D26", "2")]), ("OV_REF", 0.2, [("R93", "1"), ("U14", "3")]),
+    ("SNS_OV", 0.2, [("U14", "6"), ("R90", "2"), ("R91", "1")]),
+    # 12 V to the comma fuse on the top layer all the way, no vias; R88 taps it
+    ("12V_SYS", 1.5, [("C1", "1"), (31.0, 88.6), (33.0, 90.6), (36.2, 96.6), (51.4, 96.6), ("F3", "1")]),
+    ("12V_SYS", 0.4, [("R88", "1"), (39.825, 96.6)]),
+    ("SNS_OV", 0.2, [("U14", "2"), ("C42", "1")]),
+    ("OV_VCC", 0.3, [("U14", "8"), ("C41", "1"), (49.3, 84.2), (51.9, 84.2), ("D27", "1")]),
     ("12V_SYS", 1.5, [("D4", "1"), (24.8, 87.6), (27.2, 86.8)]),
     # inputs: connector - fuse - TVS - OR diode, and the TVS ground straight to the ground pin
     ("VIN_A_RAW", 1.5, [("J2", "2"), ("F1", "1")]), ("VIN_B_RAW", 1.5, [("J6", "2"), ("F2", "1")]),
@@ -106,19 +133,23 @@ PREROUTE = [
     # past A1 and up between A1 and the shell tab (the router does not find this path)
     ("SBU2", 0.2, [("J5", "B8"), (59.25, 93.135 + J5DY), (56.54, 93.135 + J5DY), (56.54, 89.4)]),
     ("COMMA_12V", 0.5, [(59.5, 91.2 + J5DY), (60.3, 91.2 + J5DY)]),
-    ("COMMA_12V", 1.0, [("F3", "2"), (52.5, 91.6), (53.5, 91.6)]),
+    ("COMMA_12V", 1.0, [("F3", "2"), (52.5, 91.6), (53.5, 91.6)]), ("COMMA_12V", 1.0, [("D23", "1"), ("F3", "2")]),
     ("COMMA_12V", 1.2, [(53.5, 91.6), (52.5, 91.6), (52.5, 90.6), (60.3, 90.6), (60.3, 91.2 + J5DY)], "B"),
 ]
-OTHER_VIAS = [("3V3", 50.2, 52.75, 0.6, 0.3),
+OTHER_VIAS = [("3V3", 50.2, 52.75, 0.6, 0.3), ("BUCK_EN", 32.3, 81.7, 0.6, 0.3), ("BUCK_EN", 36.9, 84.6, 0.6, 0.3), ("RAIL_OK", 40.2, 84.8, 0.6, 0.3),
               ("5V", 26.9, 69.52, 0.6, 0.3), ("5V", 26.9, 80.55, 0.6, 0.3),
               ("COMMA_12V", 52.5, 91.6, 0.8, 0.4), ("COMMA_12V", 53.5, 91.6, 0.8, 0.4),
               ("COMMA_12V", 59.5, 91.2 + J5DY, 0.7, 0.35), ("COMMA_12V", 60.3, 91.2 + J5DY, 0.7, 0.35)]
 # Areas the autorouter must not use (written into the DSN by route.py; KiCad DRC does not see them).
 BUCK = (25.7, 65.2, 43.6, 84.2)
 ROUTER_KEEPOUTS = [("F.Cu", BUCK), ("In2.Cu", BUCK), ("B.Cu", BUCK)]
-# KiCad rule areas (no tracks on In2 and B.Cu), which Freerouting obeys, unlike DSN keepouts on those layers.
-# The boxes leave a strip on the left for the 5 V sense line; pours and ground vias are allowed.
-RULE_AREAS = [(27.3, 65.2, 43.6, 84.2), (25.7, 65.2, 27.3, 69.0), (25.7, 81.1, 27.3, 84.2)]
+# KiCad rule areas (no tracks on In2 and B.Cu), which Freerouting obeys, unlike DSN keepouts on those layers
+#. The boxes leave a strip on the left for the 5 V sense line and a slot at the bottom for
+# BUCK_EN; pours and ground vias are allowed.
+RULE_AREAS = [(27.3, 65.2, 43.6, 81.1), (25.7, 65.2, 27.3, 69.0), (25.7, 81.1, 31.7, 84.2), (32.9, 81.1, 43.6, 84.2)]
+# No tracks on In2 above the MOD pairs (B.Cu), so that their ground reference stays whole. The relay's own
+# crossings lie left of these boxes; everything else goes round the right end.
+PAIR_AREAS = [(38.2, y0 + dy, 58.4, y1 + dy) for dy in (0.0, 21.0) for y0, y1 in ((7.2, 10.0),)]
 # Only while routing (route.py removes it): nobody may join the 5 V sense line of R4 along the way or at R4's own pad,
 # otherwise load current runs through it (the router tries both).
 SENSE_GUARD = [(25.6, 69.0, 27.3, 81.1), (27.3, 79.9, 29.3, 81.2)]
@@ -127,15 +158,16 @@ BUCK_ZONES = [
     ("BUCK_SW", [(30.2, 72.2), (35.7, 72.2), (35.7, 74.9), (33.4, 74.95), (33.35, 76.6), (32.65, 76.6), (32.6, 75.2),
                  (31.1, 75.2), (31.1, 76.1), (29.95, 76.1), (29.95, 74.9), (30.2, 74.8)]),
     ("5V", [(27.5, 68.1), (36.6, 68.1), (36.6, 68.9), (45.3, 68.9), (45.3, 72.3), (36.6, 72.3), (36.6, 70.75), (27.5, 70.75)]),
-    ("12V_SYS", [(32.7, 78.1), (34.6, 78.1), (34.8, 77.9), (41.0, 77.9), (41.0, 80.6), (38.5, 82.6), (33.4, 84.6),
+    ("12V_SYS", [(33.5, 78.1), (34.6, 78.1), (34.8, 77.9), (41.0, 77.9), (41.0, 80.6), (38.5, 82.6), (33.4, 84.6),
                  (31.7, 89.0), (25.6, 90.0), (23.0, 90.0), (23.0, 83.6), (24.0, 81.0), (25.6, 81.0), (29.0, 84.3),
-                 (31.4, 83.0), (32.7, 81.0)]),
+                 (31.9, 83.5), (33.3, 82.3), (33.5, 80.0)]),
 ]
 # Ground vias where the hot loop meets the plane, tied to the top-side ground copper by GND_VIA_TRACKS.
 GND_VIA_TRACKS = [(("U1", "4"), (35.1, 75.5)), (("C8", "2"), (36.0, 75.5)),
                   (("C7", "2"), (38.76, 75.2)), (("C6", "2"), (41.2, 75.2)), (("C6", "2"), (41.6, 76.2)),
                   (("C14", "2"), (43.0, 75.7)), (("C15", "2"), (28.5, 73.9)), (("C15", "2"), (27.65, 73.9)),
                   (("C16", "2"), (36.2, 66.5)), (("C16", "2"), (38.9, 66.5)),
+                  (("C40", "2"), (28.5, 82.1)), (("C42", "2"), (38.475, 87.1)), (("D23", "2"), (43.3, 92.0)), (("D23", "2"), (43.3, 93.2)),
                   # TVS ground also straight into the plane
                   (("D1", "2"), (13.2, 62.6)), (("D1", "2"), (14.1, 62.6)), (("D1", "2"), (15.0, 62.6)),
                   (("D3", "2"), (13.2, 84.6)), (("D3", "2"), (14.1, 84.6)), (("D3", "2"), (15.0, 84.6))]
@@ -171,9 +203,11 @@ def link(n, dyc, dyr):
     dcar, dmod = ("D7", "D8") if n == 1 else ("D9", "D10")
     q, rs, rpd, dc, dz, rt1, rt2 = (("Q1", "R72", "R73", "D15", "D16", "R70", "R71"),
                                     ("Q2", "R76", "R77", "D17", "D18", "R74", "R75"))[n - 1]
+    qh, rg, uh, ch, ds, rh = ("Q4", "R78", "U12", "C39", "D24", "R98") if n == 1 else ("Q5", "R79", "U13", "C43", "D25", "R99")
     tp = 30 if n == 1 else 34
     CP, CM, MP, MM = f"CAR{n}_P", f"CAR{n}_M", f"MOD{n}_P", f"MOD{n}_M"
     T1, T2, COIL, CLAMP, G = f"K{n}_T1", f"K{n}_T2", f"K{n}_COIL", f"K{n}_CLAMP", f"Q{n}_G"
+    HI, GH = f"K{n}_HI", f"{qh}_G"
 
     def c(x, y):
         return x, round(y + dyc, 4)
@@ -185,7 +219,9 @@ def link(n, dyc, dyr):
             (dmod, c(15.9, 10.95), 0), (dcar, c(15.9, 14.5), 0), (k, r(28.0, 8.6), 270),
             (rt1, r(26.9, 15.0), 0), (rt2, r(26.9, 2.7), 0), (dc, r(36.1, 12.1), 180), (dz, r(36.1, 14.65), 180),
             (q, r(31.8, 15.3), 90), (rpd, r(28.5, 17.0), 180), (rs, r(28.5, 18.7), 0),
-            (f"TP{tp}", r(43.0, 7.3), 0), (f"TP{tp + 1}", r(43.0, 9.9), 0),
+            (qh, r(36.9, 5.1), 180), (rg, r(40.3, 3.9), 90), (ds, r(37.0, 2.2), 180), (uh, r(41.5, 18.0), 180),
+            (ch, r(40.9, 20.6), 0), (rh, r(45.6, 18.0), 0),
+            (f"TP{tp}", r(40.5, 7.3), 0), (f"TP{tp + 1}", r(40.5, 9.9), 0),
             (f"TP{tp + 2}", r(61.2, 6.1), 0), (f"TP{tp + 3}", r(61.2, 8.7), 0)):
         FIXED[ref] = (x, y, rot)
 
@@ -214,7 +250,8 @@ def link(n, dyc, dyr):
     for net, x, y in ((MP, *c(19.5, 10.5)), (MM, *c(19.5, 11.4)), (MP, *r(59.2, 6.95)), (MM, *r(59.2, 7.85)),
                       (MP, *r(28.6, 7.0)), (MM, *r(26.4, 10.2)),
                       (T1, *r(22.9, 5.1)), (T1, *r(24.9, 15.0)), (T2, *r(24.2, 13.9)), (T2, *r(24.9, 2.7)),
-                      ("5V", *r(31.8, 7.0)), ("5V", *r(34.45, 16.2))):
+                      (HI, *r(31.8, 7.0)), (HI, *r(34.45, 16.2)),
+                      (GH, *r(37.84, 7.15)), (GH, *r(38.9, 16.9)), ("COIL_OR", *r(37.0, 2.2))):
         OTHER_VIAS.append((net, x, y, 0.6, 0.3))
     # taps to the relay contacts
     P((CP, 0.3, [r(26.4, 8.325), (k, "3")]))
@@ -234,33 +271,36 @@ def link(n, dyc, dyr):
     P((MP, 0.3, [(k, "2"), r(28.6, 3.58), (rt2, "2")]))
     # test points on the pair
     for t, net, y in ((tp, CP, 8.325), (tp + 1, CM, 8.875)):
-        P((net, 0.3, [r(43.0, y), (f"TP{t}", "1")]))
+        P((net, 0.3, [r(40.5, y), (f"TP{t}", "1")]))
     for t, net, y in ((tp + 2, MP, 7.125), (tp + 3, MM, 7.675)):
         P((net, 0.3, [r(61.2, y), (f"TP{t}", "1")]))
-    # coil: diode, zener and switch at the coil pins; 5 V side crosses under the pairs on In2
+    # coil: diode, zener and lower switch at pin 8, upper switch at pin 1; pin 1 also crosses under the pairs on In2
     P((COIL, 0.4, [(k, "8"), (dc, "2")]))
     P((COIL, 0.4, [(k, "8"), (q, "3")]))
     P((CLAMP, 0.4, [(dc, "1"), (dz, "1")]))
-    P(("5V", 0.4, [(k, "1"), r(31.8, 7.0)]))
-    P(("5V", 0.4, [r(31.8, 7.0), r(33.4, 8.6), r(33.4, 15.15), r(34.45, 16.2)], "I"))
-    P(("5V", 0.4, [r(34.45, 16.2), (dz, "2")]))
+    P((HI, 0.4, [(k, "1"), r(31.8, 7.0)]))
+    P((HI, 0.4, [r(31.8, 7.0), r(33.4, 8.6), r(33.4, 15.15), r(34.45, 16.2)], "I"))
+    P((HI, 0.4, [r(34.45, 16.2), (dz, "2")]))
+    P((HI, 0.4, [(k, "1"), (qh, "3")]))
+    P((HI, 0.3, [(qh, "3"), r(35.35, 4.4), (ds, "2")]))
+    P(("5V", 0.4, [(qh, "2"), r(38.9, 3.45), r(39.9, 3.075), (rg, "2")]))
+    # the gate chip sits below the pairs: only its output and the read-back cross them, side by side on In2
+    P((GH, 0.2, [(qh, "1"), r(37.84, 7.15)]))
+    P((GH, 0.2, [r(37.84, 7.15), r(37.84, 7.4), r(37.4, 7.84), r(37.4, 15.4), r(38.9, 16.9)], "I"))
+    P((GH, 0.2, [r(38.9, 16.9), (uh, "4")]))
+    P(("HWOK", 0.2, [(uh, "2"), (rh, "1")]))
+    P(("COIL_OR", 0.2, [(ds, "1"), r(37.0, 2.2)]))
+    P(("COIL_OR", 0.2, [r(37.0, 2.2), r(37.0, 23.2 if n == 1 else 17.5)], "I"))
+    P((GH, 0.2, [(rg, "1"), r(39.3, 4.725), (qh, "1")]))
+    P(("3V3", 0.3, [(uh, "5"), (ch, "1")]))
     P((G, 0.2, [(q, "1"), (rpd, "1"), (rs, "2")]))
+    GND_VIA_TRACKS.append(((q, "2"), r(32.75, 17.9)))
     GND_VIA_TRACKS.extend([((dcar, "3"), c(18.15, 14.5)), ((dmod, "3"), c(18.15, 10.95))])
 
 
 link(1, 0.0, 0.0)
 link(2, 18.0, 21.0)
-# Common relay switch Q4, next to Q2 at the K2 coil pin
-FIXED.update({"Q4": (33.9, 40.4, 90), "R79": (30.4, 41.34, 180), "R78": (33.8, 43.4, 180)})
-PREROUTE += [
-    ("COIL_RTN", 0.4, [("Q2", "2"), ("Q4", "3")]),
-    ("COIL_RTN", 0.4, [("Q1", "2"), (32.75, 17.7)]),
-    ("COIL_RTN", 0.4, [(32.75, 17.7), (35.6, 20.55), (35.6, 38.3)], "I"),
-    ("COIL_RTN", 0.4, [(35.6, 38.3), ("Q4", "3")]),
-    ("Q4_G", 0.2, [("Q4", "1"), ("R79", "1")]), ("Q4_G", 0.2, [("Q4", "1"), ("R78", "2")]),
-]
-OTHER_VIAS += [("COIL_RTN", 32.75, 17.7, 0.6, 0.3), ("COIL_RTN", 35.6, 38.3, 0.6, 0.3)]
-GND_VIA_TRACKS += [(("Q4", "2"), (36.2, 41.34)), (("D22", "2"), (47.95, 67.0))]
+GND_VIA_TRACKS += [(("D22", "2"), (47.95, 67.0))]
 # CAN to the comma port as two pairs on In2, around the buck area
 _kl, _kh = pair([(11.0, 55.075), (11.5, 55.075), (20.975, 64.55), (45.19, 64.55), (46.1, 65.46), (46.1, 74.65),
                  (58.25, 86.8), (58.25, 88.7)], 0.45)
@@ -298,8 +338,8 @@ REGIONS = [
     ("superv", (50.5, 50, 75.5, 90), [
         (12, ["U7", "C31", "R30", "R31", "R35", "R64", "R32", "JP1"]),
         (13, ["U11", "C34", "R61", "R62", "R63", "LED4", "R65", "LED5", "R66", "LED6", "R67"]),
-        (25, ["U8", "U9", "R34", "JP2"] + _seq("R", 40, 59) + _seq("D", 11, 14))]),
-    ("ign", (76, 61, 99.5, 91.5), [(8, ["U10", "C33", "R60"]), (12, ["D6", "LED1", "R7", "LED2", "R8"]),
+        (25, ["U8", "U9", "R34"] + _seq("R", 40, 59) + _seq("D", 11, 14))]),
+    ("ign", (76, 61, 99.5, 91.5), [(8, ["U10", "C33", "R60"]), (12, ["D6", "LED2", "R8", "R86", "R87"]),
                                    (14, ["Q3", "R81", "R82", "R83", "R80"]), (14, ["D20", "D21", "R84", "R85"]),
                                    (6, ["J7"]),
                                    # 12 V test point is elsewhere; GND sits between 3V3 and HWOK
@@ -367,7 +407,7 @@ NETCLASSES = {  # name: (track mm, clearance mm, via diameter, via drill, nets)
     "Bus": (0.3, 0.2, 0.6, 0.3, ["CAR1_P", "CAR1_M", "MOD1_P", "MOD1_M", "CAR2_P", "CAR2_M", "MOD2_P",
                                  "MOD2_M", "K1_T1", "K1_T2", "K2_T1", "K2_T2"]),
     "Comma": (0.25, 0.15, 0.6, 0.3, ["COMMA_12V"]),  # short stub from F3 into the 0.5 mm pitch USB-C pads
-    "Supply3V3": (0.4, 0.2, 0.6, 0.3, ["3V3", "CMP_VCC", "K1_COIL", "K2_COIL", "K1_CLAMP", "K2_CLAMP", "COIL_RTN"]),
+    "Supply3V3": (0.4, 0.2, 0.6, 0.3, ["3V3", "CMP_VCC", "K1_COIL", "K2_COIL", "K1_CLAMP", "K2_CLAMP", "K1_HI", "K2_HI"]),
 }
 
 
@@ -477,6 +517,8 @@ def add_copper(board, fps, nets):
     # no foreign tracks under the buck on In2 and B.Cu (ground pour and ground vias are allowed)
     for box in RULE_AREAS:
         rule_area(board, box, (pcbnew.In2_Cu, pcbnew.B_Cu))
+    for box in PAIR_AREAS:
+        rule_area(board, box, (pcbnew.In2_Cu,))
     for box in SENSE_GUARD:
         rule_area(board, box, (pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu), "SENSE_GUARD")
     # through-hole ground pins of connectors and the Pico keep thermal reliefs (hand soldering, rework);

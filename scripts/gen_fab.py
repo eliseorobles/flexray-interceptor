@@ -41,12 +41,12 @@ ROTATION = [  # (footprint regex, degrees added to KiCad's rotation)
     # VSON-10 (TPS3430): with 270 the preview's pin-1 dot sits top-right; 0 brings it top-left.
     (r"^VSON-10", 0),
     # Connectors: fitted pad by pad to the supplier's EasyEDA footprints of C122413, C277684, C127367
-    # and C49257; the Micro-Fit pegs then land in their holes too. Not yet seen in JLCPCB's preview.
+    # and C49257 (J6, C503478, is the 3-way version of C277684 and follows the same rule, not fitted itself); the Micro-Fit pegs then land in their holes too. Not yet seen in JLCPCB's preview.
     (r"^Molex_Micro-Fit_3\.0_", 180),
-    (r"^PinHeader_1x03_", 270),
+    (r"^PinHeader_1x0[23]_", 270),  # 1x02 (JP2): by analogy with J7; both ways round are electrically the same
 ]
-THT_CENTRE = ("J1", "J2", "J3", "J6", "J7")  # through-hole parts: CPL point at the centre of the numbered pads,
-# not pin 1, and without the pegs
+THT_CENTRE = ("J1", "J2", "J3", "J6", "J7", "JP2")  # through-hole parts: CPL point at the centre of the numbered pads,
+# not pin 1 and without the pegs
 CPL_SHIFT = {"J5": (0.0, 0.35)}  # mm, y up: supplier footprint C134092 has its origin 0.35 mm nearer the top edge
 
 # The Pico socket: two female headers on the Pico footprint's pin rows. Positions are the row centres
@@ -68,7 +68,7 @@ def rotation_fix(fp_name):
     return 0
 
 
-def main():
+def main(OUT=OUT, step=True):
     OUT.mkdir(exist_ok=True)
     tmp = tempfile.TemporaryDirectory()
     gdir = Path(tmp.name)
@@ -145,9 +145,10 @@ def main():
         for row in sorted(cpl, key=lambda r: refkey(r[0])):
             w.writerow(row)
 
-    run(["kicad-cli", "pcb", "export", "step", "--subst-models", "--force", "-o", str(OUT / "v1.2.step"), str(PCB)])
+    if step:
+        run(["kicad-cli", "pcb", "export", "step", "--subst-models", "--force", "-o", str(OUT / "v1.2.step"), str(PCB)])
     n = sum(len(v) for v in bom.values())
-    print(f"BOM lines {len(bom)}, placed parts {n}, CPL rows {len(cpl)}; files in {OUT}")
+    print(f"BOM lines {len(bom)}, placed parts {n}, CPL rows {len(cpl)}")
 
 
 if __name__ == "__main__":

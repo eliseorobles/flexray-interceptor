@@ -10,9 +10,9 @@
     "J2": {"board": "Molex 43650-0400 header 1x4, right angle (LCSC C277684)", "cable": "43645-0400 + terminals 43030-0007", "name": "PWR A + K-CAN",
            "pins": {"1": {"net": "GND", "from": "loose"}, "2": {"net": "VIN_A_RAW", "from": "loose"},
                     "3": {"net": "KCAN_L", "from": "A7"}, "4": {"net": "KCAN_H", "from": "A20"}}},
-    "J6": {"board": "Molex 43650-0400 header 1x4, right angle (LCSC C277684)", "cable": "43645-0400 + terminals 43030-0007", "name": "PWR B + IGN",
+    "J6": {"board": "Molex 43650-0300 header 1x3, right angle (LCSC C503478)", "cable": "43645-0300 + terminals 43030-0007", "name": "PWR B + IGN",
            "pins": {"1": {"net": "GND", "from": "loose"}, "2": {"net": "VIN_B_RAW", "from": "loose"},
-                    "3": {"net": "IGN_IN", "from": "A3"}, "4": {"net": "NC_J6_4", "from": "none"}}},
+                    "3": {"net": "IGN_IN", "from": "A3"}}},
     "J3": {"board": "Molex 43045-0600 header 2x3, right angle (LCSC C127367)", "cable": "43025-0600 + terminals 43030-0007", "name": "LINK2 + AUX (not used on the G05)",
            "pins": {"1": {"net": "AUX_L", "from": "none"}, "2": {"net": "MOD2_M", "from": "none"}, "3": {"net": "MOD2_P", "from": "none"},
                     "4": {"net": "AUX_H", "from": "none"}, "5": {"net": "CAR2_M", "from": "none"}, "6": {"net": "CAR2_P", "from": "none"}}}

@@ -394,7 +394,7 @@ def page_power():
     s.p("TP10", 160, 40, ref_at=(0, -5, None))
     s.p("#FLG01", 126, 40)
     s.pw("12V_SYS", (168, 40))
-    s.text("F1/F2: 3 A slow blow. D1/D3: surge clamps. D2/D4: either feed can fail alone.\n"
+    s.text("F1/F2: 3 A slow blow. D1/D3: surge clamps, silent at 35 V and with reversed polarity. D2/D4: either feed can fail alone.\n"
            "R1/R2: bleed, so diode leakage does not look like a present input.\n"
            "C2+C3 and C4+C5: two in series, so one cracked capacitor cannot short the 12 V rail. C6-C8 are single: F1/F2 blow.", 13, 98)
 
@@ -406,7 +406,16 @@ def page_power():
         s.p(r, x, 141)
         s.w((x, 135), (r, "1"))
         s.gnd((r, "2"))
-    s.w(("U1", "2"), (84, 137), (84, 135))
+    # enable: divider from 12 V, pulled low by the over-voltage comparator (page 3)
+    s.p("R88", 72, 141)
+    s.p("R89", 72, 151)
+    s.p("C40", 82, 151)
+    s.w((72, 135), ("R88", "1"))
+    s.w(("R88", "2"), ("R89", "1"))
+    s.w((72, 146), (82, 146), (82, 137), ("U1", "2"))
+    s.w((82, 146), ("C40", "1"))
+    s.l("BUCK_EN", (72, 146), "l", 1)
+    s.gnd(("R89", "2"), ("C40", "2"))
     s.gnd(("U1", "4"))
     s.p("C9", 126, 134)
     s.w(("U1", "6"), (120, 135), (120, 129), (126, 129), ("C9", "1"))
@@ -437,7 +446,7 @@ def page_power():
     s.p("#FLG02", 209, 139)
     s.pw("5V", (243, 139))
     s.text("Layout follows figure 8-9 of the LMR51635 datasheet (SLUSF64B): C8, C7, C6 across VIN and GND; L1 right at SW;\n"
-           "C11, C12, C14-C16 at the L1 output, grounded next to the GND pin; R4, R5 at FB; sense line on the bottom layer.", 13, 180)
+           "C11, C12, C14-C16 at the L1 output, grounded next to the GND pin; R4, R5 at FB; sense line on the bottom layer. BUCK_EN low (U14, page 3) stops the converter.", 13, 180)
 
 
 def page_pico():
@@ -475,16 +484,15 @@ def page_pico():
     s.w(("U2", "33"), (172, 133), (172, 136))
     s.gnd((172, 136))
     # LEDs
-    for led, r, num, y in (("LED1", "R7", "25", 111), ("LED2", "R8", "26", 121)):
+    for led, r, num, y in (("LED2", "R8", "26", 121),):
         s.p(led, 212, y, 180)
         s.p(r, 228, y, 90)
         s.w((led, "1"), (r, "1"))
         s.l(f"{led}_K", (217, y))
         s.w((r, "2"), (236, y), (236, y + 2))
         s.gnd((236, y + 2))
-    s.w(("U2", "25"), ("LED1", "2"))
+    s.l("COIL_SENSE", ("U2", "25"), "r", 4)
     s.w(("U2", "26"), (194, 113), (194, 121), ("LED2", "2"))
-    s.l("LED1_A", (198, 111))
     s.l("LED2_A", (198, 121))
     s.text("The Pico sits in two 1x20 sockets. GPIO numbers match smnogar/pico-flexray (branch fix-dropouts).\n"
            "D6 feeds the Pico from the board's 5 V. With only USB connected, D6 blocks, so the 5 V rail stays off\n"
@@ -531,18 +539,42 @@ def page_link(n, conn, u_car, u_mod, k, q, esd_car, esd_mod, c0, r_txen, r0, d0,
     s.l(f"{k}_T2", (x + 12, 97))
     s.w((f"R{r0 + 1}", "2"), (x + 30, zP))
     s.w((k, "2"), (x - 2, 92), (86, 92), (86, zP))                  # NC1 - module P
-    # coil, clamp, driver
-    s.pw("5V", (k, "1"))
+    # coil: one switch above (Q4/Q5), one below (Q1/Q2), clamp across it
+    qh, uh, rg, ch, ds = ("Q4", "U12", "R78", "C39", "D24") if n == 1 else ("Q5", "U13", "R79", "C43", "D25")
+    kx, ky = s.pins[(k, "1")]
+    s.p(qh, kx - 2, 82, 180, mirror=True, ref_at=(4, -9, "left"), val_at=(4, -7, "left"))
+    s.pw("5V", (qh, "2"))
+    s.w((k, "1"), (qh, "3"))
+    s.l(f"{k}_HI", (kx, 97))
+    s.p(rg, 130, 76, 180)
+    s.pw("5V", (rg, "2"))
+    s.p(uh, 114, 82, ref_at=(-13, -7, "left"), val_at=(-13, -5, "left"))
+    s.w((uh, "4"), (qh, "1"))
+    s.w((130, 82), (rg, "1"))
+    s.l(f"{qh}_G", (131, 82))
+    s.l(f"RELAY_RQ_{n}", (uh, "1"), "l", 1)
+    s.w((uh, "2"), (100, 84), (100, 94))
+    s.p("R98" if n == 1 else "R99", 100, 97, ref_at=(-2, -1, "right"), val_at=(-2, 1, "right"))
+    s.l("HWOK", (100, 84), "l")
+    s.gnd(("R98" if n == 1 else "R99", "2"))
+    s.gnd((uh, "3"))
+    s.p(ch, 123, 71, ref_at=(2, 0, "left"), val_at=(2, 2, "left"))
+    s.w((uh, "5"), (114, 68), (ch, "1"))
+    s.pw("3V3", (114, 68), 2, "l")
+    s.gnd((ch, "2"))
+    s.p(ds, 134, 88, ref_at=(0, -3.4, None), val_at=(0, -1.7, None))
+    s.w((ds, "2"), (kx, 88))
+    s.l("COIL_OR", (ds, "1"), "l", 1)
     s.p(q, x - 10, 126, ref_at=(4, -1, "left"), val_at=(4, 1, "left"))
     s.w((k, "8"), (q, "3"))
-    s.l("COIL_RTN", (q, "2"), "d", 2)                               # to Q4 on the safety page
+    s.gnd((q, "2"))
     dd, dz = f"D{d0}", f"D{d0 + 1}"
     s.p(dd, 122, 112, 270)
     s.p(dz, 122, 103, 90)
     s.w((142, 117), (122, 117), (dd, "2"))
     s.w((dd, "1"), (dz, "1"))
     s.l(f"{k}_CLAMP", (122, 107), "l")
-    s.pw("5V", (dz, "2"))
+    s.w((dz, "2"), (122, 95), (kx, 95))
     s.l(f"{k}_COIL", (126, 117))
     rg, rp = f"R{r0 + 2}", f"R{r0 + 3}"
     s.p(rg, 116, 126, 90)
@@ -555,7 +587,8 @@ def page_link(n, conn, u_car, u_mod, k, q, esd_car, esd_mod, c0, r_txen, r0, d0,
     s.text(f"{k} without power (as drawn): car and module joined directly, no termination added.\n"
            f"{k} powered: the link is split; R{r0} terminates the car side, R{r0 + 1} the module side.\n"
            f"{dd}+{dz} let the coil current fall fast, so the relay drops out quickly.\n"
-           f"COIL_RTN goes to ground through Q4 (page 4), which conducts only while BGE is high.", 88, 180)
+           f"Two switches in series: {qh} (RELAY_REQ_{n} AND HWOK, {uh}) above the coil and {q} (RELAY_{n}) below it. One\n"
+           f"shorted part or coil wire cannot hold the link split. {ds} reads back whether {qh} is on (COIL_SENSE).", 88, 184)
     # transceiver supplies and logic
     for u, uy, ch, c, r in ((u_car, 62, ch_car, c0, r_txen), (u_mod, 152, ch_mod, c0 + 3, r_txen + 1)):
         top = uy - 20
@@ -574,7 +607,7 @@ def page_link(n, conn, u_car, u_mod, k, q, esd_car, esd_mod, c0, r_txen, r0, d0,
         s.gnd((u, "11"))
         s.l(f"{ch}_TXD", (u, "2"), "r", 3)
         s.l(f"{ch}_RXD", (u, "4"), "r", 3)
-        s.l("BGE", (u, "5"), "r", 3)
+        s.l(f"RELAY_{n}", (u, "5"), "r", 3)
         s.l("STBN", (u, "6"), "r", 3)
         s.p(f"R{r}", xb + 36, uy - 13, 180)
         s.pw("3V3", (f"R{r}", "2"))
@@ -632,13 +665,13 @@ def page_monitor():
             s.p(rpd, 150, y + 7)
             s.w((150, y), (rpd, "1"))
             s.gnd((rpd, "2"))
-    s.p("JP2", 164, 133, 270, ref_at=(3, -1, "left"), val_at=(3, 1, "left"))
+    s.p("JP2", 168, 133, ref_at=(3, 0, "left"), val_at=(3, 2, "left"))
     s.w((164, 126), ("JP2", "1"))
     s.gnd(("JP2", "2"))
     s.text("12 V channels switch at about 10.4 V rising / 9.9 V falling, the 5 V channel at 4.64 / 4.52 V. Outputs are open collector.\n"
            "RAIL_OK and V5_OK are pulled up from 5 V, so they are low whenever 5 V is missing.\n"
-           "JP2 closed (LISTEN): the board can never transmit or open a relay.", 13, 194)
-    s.box(212, 12, 319, 110, "Comparator supply and 2.5 V reference")
+           "Cap on JP2 (LISTEN): the board can never transmit or open a relay.", 13, 194)
+    s.box(212, 12, 319, 88, "Comparator supply and 2.5 V reference")
     y = 45
     s.p("R33", 230, y, 90)
     s.w((222, y), ("R33", "1"))
@@ -661,7 +694,55 @@ def page_monitor():
     s.l("VREF", (302, y + 18))
     s.w(("U9", "2"), ("U9", "3"))
     s.gnd(("U9", "2"))
-    s.text("R33 and D22 keep the LM2901 below its 36 V limit\nwhile D1/D3 clamp a surge on the 12 V input.", 214, 108)
+    s.text("R33 and D22 keep the LM2901 below its 36 V limit\nwhile D1/D3 clamp a surge on the 12 V input.", 214, 87)
+    page_monitor_ov(s)
+
+
+def page_monitor_ov(s):
+    s.box(212, 92, 319, 197, "Over-voltage cut-off on 5 V")
+    s.p("U14", 270, 121, unit=2, ref_at=(1, -5, "left"), val_at=(1, 5, "left"))
+    s.p("U14", 270, 147, unit=1, ref_at=(1, -5, "left"), val_at=(1, 5, "left"))
+    s.p("R90", 226, 118)
+    s.p("R91", 226, 130)
+    s.p("C42", 238, 130)
+    s.pw("5V", ("R90", "1"))
+    s.w(("R90", "2"), ("R91", "1"))
+    s.w((226, 123), (250, 123), ("U14", "6"))
+    s.w((238, 123), ("C42", "1"))
+    s.w((250, 123), (250, 149), ("U14", "2"))
+    s.l("SNS_OV", (227, 123))
+    s.gnd(("R91", "2"), ("C42", "2"))
+    s.p("R92", 244, 107, 90)
+    s.l("VREF", ("R92", "1"), "l", 2)
+    s.w(("R92", "2"), (256, 107), (256, 119), ("U14", "5"))
+    s.w((256, 119), (256, 145), ("U14", "3"))
+    s.l("OV_REF", (256, 113), "r")
+    s.p("R93", 268, 107, 90)
+    s.w((256, 107), ("R93", "1"))
+    s.p("D26", 290, 107, 180)
+    s.w(("R93", "2"), ("D26", "2"))
+    s.l("OV_HOLD", (276, 107))
+    s.w(("D26", "1"), (298, 107), (298, 121))
+    s.w(("U14", "7"), (300, 121))
+    s.l("BUCK_EN", (300, 121))
+    s.w(("U14", "1"), (292, 147))
+    s.l("RAIL_OK", (292, 147))
+    s.p("U14", 296, 169, unit=3, ref_at=(1, -1, "left"), val_at=(1, 1, "left"))
+    s.p("C41", 276, 168)
+    s.p("D27", 252, 161, 180)
+    s.p("D28", 252, 171, 180)
+    s.w(("D27", "1"), (276, 161), (294, 161), ("U14", "8"))
+    s.w(("D28", "1"), (264, 171), (264, 161))
+    s.w((276, 161), ("C41", "1"))
+    s.l("CMP_VCC", ("D27", "2"), "l", 2)
+    s.pw("5V", ("D28", "2"), 2, "l")
+    s.l("OV_VCC", (279, 161))
+    s.p("#FLG05", 289, 161)
+    s.gnd(("U14", "4"), ("C41", "2"))
+    s.text("Trips at 5.33 V: stops the converter and forces bypass.\n"
+           "R93 and D26 keep it off until 5 V has fallen to about 2.4 V.\n"
+           "Supplied through D27 before 5 V rises. If CMP_VCC is lost, D28 keeps it alive and the lost VREF trips it.\n"
+           "It cannot stop a shorted switch inside U1.", 214, 195)
 
 
 def page_safety():
@@ -721,6 +802,9 @@ def page_safety():
     s.w(("U10", "4"), (240, 48))
     s.l("HWOK", (212, 48))
     s.p("TP13", 206, 48, ref_at=(0, -5, None))
+    s.p("R94", 224, 57)
+    s.w((224, 48), ("R94", "1"))
+    s.gnd(("R94", "2"))
     s.p("R60", 252, 48, 90)
     s.w((240, 48), ("R60", "1"))
     s.l("HWOK_RB", ("R60", "2"), "r", 3)
@@ -740,8 +824,14 @@ def page_safety():
                                                 (2, "4", "5", "6", 164, "RELAY_REQ_1", "RELAY_1", "R62", "TP17"),
                                                 (3, "9", "10", "8", 194, "RELAY_REQ_2", "RELAY_2", "R63", "TP18")):
         s.p("U11", 92, y, unit=unit, ref_at=(-2, -5, "left"), val_at=(-2, 5, "left"))
-        s.w((40, y - 2), ("U11", a))
-        s.l(req, (40, y - 2), "l")
+        rs, gate = {"R61": ("R95", "BGE_RQ"), "R62": ("R96", "RELAY_RQ_1"), "R63": ("R97", "RELAY_RQ_2")}[rpd]
+        s.p(rs, 36, y - 2, 90)
+        s.l(req, (rs, "1"), "l", 1)
+        s.w((rs, "2"), ("U11", a))
+        if unit == 1:
+            s.l(gate, (56, y - 2))
+        else:
+            s.l(gate, (60, y - 2), "u", 2)
         s.p(rpd, 50, y + 5)
         s.w((50, y - 2), (rpd, "1"))
         s.gnd((rpd, "2"))
@@ -759,8 +849,8 @@ def page_safety():
         s.w((led, "1"), (r, "1"))
         s.l(f"{led}_K", (134, y + 12))
         s.gnd((r, "2"))
-    s.text("BGE = BGE_REQ AND HWOK: enables all four transmitters.\nRELAY_n = RELAY_REQ_n AND BGE: splits link n.\n"
-           "R61-R63 hold the requests low while the Pico starts.", 136, 127)
+    s.text("BGE = BGE_REQ AND HWOK: general permission.\nRELAY_n = RELAY_REQ_n AND BGE: lower switch of relay n\nand the transmitters of link n only.\n"
+           "R61-R63 hold the requests low while the Pico starts. R95-R97: if a\nsolder bridge joins HWOK to a request, U10 wins and HWOK still releases.", 136, 127)
     s.box(216, 110, 319, 160, "Supply of U11, ground test point")
     s.p("U11", 240, 137, unit=5, ref_at=(5, -1, "left"), val_at=(5, 1, "left"))
     s.w(("U11", "14"), (240, 122), (264, 122))
@@ -770,18 +860,15 @@ def page_safety():
     s.gnd(("C34", "2"), ("U11", "7"))
     s.p("TP19", 290, 132, ref_at=(0, -5, None))
     s.gnd(("TP19", "1"))
-    s.box(216, 164, 319, 198, "Second switch for both relay coils")
-    s.p("Q4", 262, 180, ref_at=(4, -1, "left"), val_at=(4, 1, "left"))
-    s.p("R78", 240, 180, 90)
-    s.p("R79", 252, 187)
-    s.w(("R78", "2"), ("Q4", "1"))
-    s.w((252, 180), ("R79", "1"))
-    s.l("Q4_G", (253, 180))
-    s.gnd(("R79", "2"), ("Q4", "2"))
-    s.l("BGE", ("R78", "1"), "l", 3)
-    s.w(("Q4", "3"), (264, 173), (272, 173))
-    s.l("COIL_RTN", (272, 173))
-    s.text("A shorted Q1 or Q2 cannot hold\na link split once BGE is low.", 278, 188)
+    s.box(216, 164, 319, 198, "Read-back of the upper coil switches (Q4, Q5)")
+    s.p("R86", 246, 176, 90)
+    s.p("R87", 258, 184)
+    s.l("COIL_OR", ("R86", "1"), "l", 3)
+    s.w(("R86", "2"), (264, 176))
+    s.w((258, 176), ("R87", "1"))
+    s.l("COIL_SENSE", (264, 176))
+    s.gnd(("R87", "2"))
+    s.text("High (about 3 V) while Q4 or Q5\nfeeds a relay coil. Must be low\nbefore any request.", 280, 190)
 
 
 def page_comma():
@@ -794,6 +881,9 @@ def page_comma():
     s.w((108, 60), ("F3", "1"))
     s.pw("12V_SYS", (108, 60))
     s.w(("F3", "2"), ("J5", "A4"))
+    s.p("D23", 148, 68, 270)
+    s.w((148, 60), ("D23", "1"))
+    s.gnd(("D23", "2"))
     s.w(("J5", "A9"), (172, 62), (172, 60))
     s.l("COMMA_12V", (134, 60))
     s.p("R80", 164, 74)
@@ -807,7 +897,7 @@ def page_comma():
     for a, b in zip(xs, xs[1:]):
         s.w((a, y), (b, y))
     s.gnd((190, y))
-    s.text("CAN 0 of the comma = K-CAN (A2/A3), CAN 1 = AUX pair of J3 (A11/A10). F3 is the fuse of the comma cable.\n"
+    s.text("CAN 0 of the comma = K-CAN (A2/A3), CAN 1 = AUX pair of J3 (A11/A10). F3 is the fuse of the comma cable, D23 clamps surges for the comma.\n"
            "VBUS uses A4 and A9 only: a plug joins its VBUS pins, so this works in both directions. B4/B9 are open.", 13, 110)
     s.box(11, 118, 319, 196, "Ignition: switched 12 V from the car, to the Pico and to the comma")
     s.p("D20", 48, 150, 180)
