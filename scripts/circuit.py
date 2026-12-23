@@ -10,6 +10,7 @@ library symbols were read from the KiCad 9 libraries. Status: drawn and routed, 
 
 R0603 = "Resistor_SMD:R_0603_1608Metric"
 C0603 = "Capacitor_SMD:C_0603_1608Metric"
+C0402, R0402 = "Capacitor_SMD:C_0402_1005Metric", "Resistor_SMD:R_0402_1005Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"
 C1206 = "Capacitor_SMD:C_1206_3216Metric"
 SOT23 = "Package_TO_SOT_SMD:SOT-23"
@@ -78,8 +79,8 @@ C("C6", "10uF 50V", "12V_SYS", "GND", "C13585", C1206)
 C("C7", "10uF 50V", "12V_SYS", "GND", "C13585", C1206)
 C("C8", "100nF 50V", "12V_SYS", "GND")
 C("C9", "100nF", "BUCK_BOOT", "BUCK_SW", note="CBOOT 0.1 uF (datasheet)")
-R("R4", "53.6k 1%", "5V", "BUCK_FB", note="RFBT, datasheet table 8-2")
-R("R5", "10.2k 1%", "BUCK_FB", "GND", note="RFBB, 0.8 V x (1 + 53.6/10.2) = 5.00 V; 4.87-5.14 V with every tolerance (transceiver VCC 4.75-5.25 V)")
+R("R4", "84.5k 0.1%", "5V", "BUCK_FB", note="RFBT; the datasheet allows 10 k to 100 k")
+R("R5", "16k 0.1%", "BUCK_FB", "GND", note="RFBB, 0.8 V x (1 + 84.5/16) = 5.03 V; 4.95-5.10 V with every tolerance (transceiver VCC 4.75-5.25 V). One set with R55-R57, R90, R91: check.py five_volt_margins()")
 part("L1", "Device:L", "10uH Isat>=3A", "Inductor_SMD:L_Bourns_SRN6045TA", {1: "BUCK_SW", 2: "5V"}, "",
      "ripple about 0.8 A p-p at 14 V in; saturates at 4.6 A, below the 6 A peak limit: only matters with a shorted output")
 for _c in ("C11", "C12", "C14", "C15", "C16"):
@@ -143,13 +144,13 @@ R("R32", "10k", "WDO", "3V3", note="WDO pull-up")
 part("JP1", "Jumper:SolderJumper_2_Bridged", "WDO->RUN", "Jumper:SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm",
      {1: "WDO", 2: "RUN"}, "", "closed: watchdog resets the Pico. Open only for unmodified firmware with JP2")
 
-part("U8", "Comparator:LM2901", "LM2901", "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm", {
+part("U8", "Comparator:LM2901", "LM2901B", "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm", {
     # unit 1: input A, unit 2: input B, unit 3: rail, unit 4: 5 V, unit 5: power
     2: "A_OK", 4: "VREF", 5: "SNS_A",
     1: "B_OK", 6: "VREF", 7: "SNS_B",
     13: "RAIL_OK", 10: "VREF", 11: "SNS_RAIL",
     14: "V5_OK", 8: "VREF", 9: "SNS_5V",
-    3: "CMP_VCC", 12: "GND"}, "", "open-collector; + input = sense, - input = VREF")
+    3: "CMP_VCC", 12: "GND"}, "", "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV")
 R("R33", "470", "12V_SYS", "CMP_VCC", fp="Resistor_SMD:R_0805_2012Metric",
   note="limits the zener current when the TVS clamps (LM2901 abs max 36 V, SMBJ33CA clamps up to 53.3 V)")
 part("D22", "Device:D_Zener", "BZT52C27", "Diode_SMD:D_SOD-123", {1: "CMP_VCC", 2: "GND"}, "",
@@ -161,9 +162,9 @@ for i, (sense, src, out, rt, rb, rh, pull, cl) in enumerate((
         ("SNS_A", "VIN_A", "A_OK", "30k 1%", "10k 1%", "200k", "3V3", "D11"),
         ("SNS_B", "VIN_B", "B_OK", "30k 1%", "10k 1%", "200k", "3V3", "D12"),
         ("SNS_RAIL", "12V_SYS", "RAIL_OK", "30k 1%", "10k 1%", "200k", "PU5", "D13"),
-        ("SNS_5V", "5V", "V5_OK", "8.2k 1%", "10k 1%", "220k", "PU5", "D14"))):
+        ("SNS_5V", "5V", "V5_OK", "15k 0.1%", "16k 0.1%", "2M 1%", "PU5", "D14"))):
     base = 40 + 5 * i
-    R(f"R{base}", rt, src, sense, note="threshold about 10.4 V rising / 9.9 V falling" if i < 3 else "threshold about 4.64 V rising / 4.52 V falling")
+    R(f"R{base}", rt, src, sense, note="threshold about 10.4 V rising / 9.9 V falling" if i < 3 else "threshold about 4.86 V rising / 4.84 V falling")
     R(f"R{base+1}", rb, sense, "GND")
     R(f"R{base+2}", rh, out, sense, note="hysteresis")
     if pull == "3V3":
@@ -172,8 +173,10 @@ for i, (sense, src, out, rt, rb, rh, pull, cl) in enumerate((
         R(f"R{base+3}", "10k", "5V", out)
         R(f"R{base+4}", "20k", out, "GND")
     C(f"C{35 + i}", "100nF", sense, "GND", note="filter: no HWOK drop on short spikes")
-    part(cl, "Device:D_Schottky", "BAT54", "Diode_SMD:D_SOD-323", {1: sense, 2: "GND"}, "",
-         "keeps the comparator input above -0.3 V")
+    # D13 and D14 stay empty: their leakage when hot would shift the thresholds that decide HWOK, and these two rails never
+    # go negative (behind D2/D4, and behind the converter). D11 and D12 see a reversed battery and are needed.
+    part(cl, "Device:D_Schottky", "BAT54" if i < 2 else "not fitted", "Diode_SMD:D_SOD-323", {1: sense, 2: "GND"}, "",
+         "keeps the comparator input above -0.3 V" if i < 2 else "leave empty")
 part("JP2", "Connector_Generic:Conn_01x02", "LISTEN", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
      {1: "RAIL_OK", 2: "GND"}, "C492401", "cap fitted: HWOK forced low, board can only listen. A header, so no soldering is needed")
 
@@ -190,11 +193,14 @@ part("U14", "Comparator:LM2903", "LM2903", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
     8: "OV_VCC", 4: "GND"}, "", "open-collector; - inputs = 5 V divided, + inputs = 2.5 V reference")
 part("D27", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: "OV_VCC", 2: "CMP_VCC"}, "", "U14 supply before 5 V is up")
 part("D28", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: "OV_VCC", 2: "5V"}, "", "U14 supply if CMP_VCC is lost")
-C("C41", "100nF 50V", "OV_VCC", "GND", note="U14 supply, up to 29 V")
-R("R90", "11.3k 1%", "5V", "SNS_OV", note="trips at 5.33 V nominal, 5.20-5.46 V over tolerance; normal 5 V is at most 5.14 V, limit of the transceivers and the Pico 5.5 V")
-R("R91", "10k 1%", "SNS_OV", "GND")
-C("C42", "100pF C0G", "SNS_OV", "GND", note="0.5 us only: every microsecond of delay costs about 0.05-0.1 V of overshoot")
+# two in series, as C2-C5: one shorted capacitor here would pull CMP_VCC down through D27 and silence every monitor
+C("C41", "100nF 50V", "OV_VCC", "OV_MID", fp=C0402, note="U14 supply, up to 29 V")
+C("C44", "100nF 50V", "OV_MID", "GND", fp=C0402)
+R("R90", "16.9k 0.1%", "5V", "SNS_OV", note="trips at 5.32 V nominal, 5.21-5.42 V over tolerance; normal 5 V is at most 5.10 V, limit of the transceivers and the Pico 5.5 V")
+R("R91", "15k 0.1%", "SNS_OV", "GND")
+C("C42", "100pF C0G", "SNS_OV", "GND", note="0.8 us only: every microsecond of delay costs about 0.05-0.1 V of overshoot")
 R("R92", "10k 1%", "VREF", "OV_REF")
+C("C45", "1nF 50V", "OV_REF", "GND", fp=C0402, note="keeps spikes off the reference: a false trip would stop the converter")
 R("R93", "2.2k", "OV_REF", "OV_HOLD")
 part("D26", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: "BUCK_EN", 2: "OV_HOLD"}, "", "conducts only while U14 holds EN low")
 
@@ -204,10 +210,10 @@ C("C33", "100nF", "3V3", "GND")
 R("R60", "1k", "HWOK", "HWOK_RB")
 R("R94", "4.7k", "HWOK", "GND", note="right at U11 pin 2. HWOK has a pull-down at every gate that listens to it (R94, R98, R99): one broken track or via, or an open joint at U10, must read \"not OK\", also with the leakage of the Pico pin (erratum E9)")
 part("U11", "74xx:74LS08", "74LVC08", "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm", {
-    1: "BGE_RQ", 2: "HWOK", 3: "BGE",
+    1: "HWOK", 2: "BGE_RQ", 3: "BGE",  # HWOK away from the output: a solder bridge must not latch it
     4: "RELAY_RQ_1", 5: "BGE", 6: "RELAY_1",
     9: "RELAY_RQ_2", 10: "BGE", 8: "RELAY_2",
-    12: "HWOK", 13: "HWOK", 11: "HWOK_LED",
+    12: "HWOK_L", 13: "HWOK_L", 11: "HWOK_LED",
     14: "3V3", 7: "GND"}, "", "74LVC08 (3.3 V); symbol from 74LS08, same pinout")
 C("C34", "100nF", "3V3", "GND")
 # 1 k between the Pico and the gates: a solder bridge between HWOK and a request pin is then won by U10, so a
@@ -216,6 +222,7 @@ R("R95", "1k", "BGE_REQ", "BGE_RQ")
 R("R96", "1k", "RELAY_REQ_1", "RELAY_RQ_1")
 R("R97", "1k", "RELAY_REQ_2", "RELAY_RQ_2")
 R("R61", "4.7k", "BGE_RQ", "GND", note="strong pull-down (RP2350 erratum E9)")
+R("R100", "10k", "HWOK", "HWOK_L", fp=R0402, note="no solder bridge at the LED gate can hold HWOK up: U10 wins against 10 k")
 part("LED4", "Device:LED", "HWOK", LED0603, {1: "LED4_K", 2: "HWOK_LED"})
 R("R65", "1k", "LED4_K", "GND")
 for i, net in ((5, "RELAY_1"), (6, "RELAY_2")):
@@ -279,8 +286,8 @@ part("D23", "Device:D_Zener", "SMBJ24A", "Diode_SMD:D_SMB", {1: "COMMA_12V", 2: 
      "clamp for the comma behind F3: D1/D3 let 35 V through, and the comma's input limit is not known")
 part("F3", "Device:Fuse", "3A slow-blow 32V 1206", "Fuse:Fuse_1206_3216Metric", {1: "12V_SYS", 2: "COMMA_12V"},
      "", "own fuse for the comma feed, right at J5; same rating as F1/F2, so with one input F1 or F2 may blow first")
-R("R80", "100", "SBU1", "GND", note="orientation for the panda, as v1")
-part("D20", "Device:D", "1N4148W", "Diode_SMD:D_SOD-123", {1: "IGN", 2: "IGN_IN"}, "")
+R("R80", "330 0.25W", "SBU1", "GND", note="orientation for the panda; 100 ohm (v1, and about what comma asks for) took 0.25 W when the panda drives SBU1 to 5 V for its relay")
+part("D20", "Device:D", "BAV21W", "Diode_SMD:D_SOD-123", {1: "IGN", 2: "IGN_IN"}, "", "200 V: negative pulses on an ignition wire exceed the 75 V of a 1N4148W")
 R("R81", "10k", "IGN", "Q3_B", note="v1 used 100 ohm here (overloaded)")
 R("R82", "10k", "Q3_B", "GND")
 part("Q3", "Transistor_BJT:MMBT3904", "MMBT3904", SOT23, {1: "Q3_B", 2: "GND", 3: "Q3_C"}, "")
@@ -299,6 +306,10 @@ for i, net in enumerate(("12V_SYS", "5V", "VSYS", "CMP_VCC", "OV_VCC")):
 block("Mechanical")
 for i in range(1, 5):
     part(f"H{i}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {})
+for i in range(1, 4):  # marks for the placement machine, on purpose not symmetrical
+    part(f"FID{i}", "Mechanical:Fiducial", "Fiducial", "Fiducial:Fiducial_1mm_Mask2mm", {})
+for i in (20, 21):  # ground for a scope probe, beside the bus test points
+    TPt(f"TP{i}", "GND")
 
 # Part choices for JLCPCB assembly, all in stock there in December 2026. Key: (value, footprint name).
 # The NCV7383DB0R2G was out of stock and the TLE9222PX is no longer made: the TJA1082TT is used instead.
@@ -312,11 +323,13 @@ LCSC = {
     ("10k 1%", "R_0603_1608Metric"): "C25804", ("10k", "R_0603_1608Metric"): "C25804",
     ("1k", "R_0603_1608Metric"): "C21190", ("2.2k", "R_0603_1608Metric"): "C4190",
     ("200k", "R_0603_1608Metric"): "C25811", ("20k", "R_0603_1608Metric"): "C4184",
-    ("220k", "R_0603_1608Metric"): "C22961", ("22k", "R_0603_1608Metric"): "C31850",
+    ("330 0.25W", "R_0603_1608Metric"): "C441918", ("10k", "R_0402_1005Metric"): "C25744",
+    ("100nF 50V", "C_0402_1005Metric"): "C307331", ("1nF 50V", "C_0402_1005Metric"): "C1523", ("BAV21W", "D_SOD-123"): "C113947",
+    ("2M 1%", "R_0603_1608Metric"): "C22976", ("22k", "R_0603_1608Metric"): "C31850",
     ("30k 1%", "R_0603_1608Metric"): "C22984", ("4.7k", "R_0603_1608Metric"): "C23162",
     ("4.7k", "R_1206_3216Metric"): "C17936", ("470", "R_0805_2012Metric"): "C17710", ("49.9k 1%", "R_0603_1608Metric"): "C23184",
-    ("8.2k 1%", "R_0603_1608Metric"): "C25981", ("53.6k 1%", "R_0603_1608Metric"): "C23074",
-    ("10.2k 1%", "R_0603_1608Metric"): "C22772", ("11.3k 1%", "R_0603_1608Metric"): "C22860",
+    ("84.5k 0.1%", "R_0603_1608Metric"): "C705797", ("16k 0.1%", "R_0603_1608Metric"): "C326732",
+    ("15k 0.1%", "R_0603_1608Metric"): "C326733", ("16.9k 0.1%", "R_0603_1608Metric"): "C861156",
     ("LM2903", "SOIC-8_3.9x4.9mm_P1.27mm"): "C7549", ("74LVC1G38", "SOT-23-5"): "C2867613",
     ("100nF 50V", "C_0603_1608Metric"): "C14663", ("100nF", "C_0603_1608Metric"): "C14663",
     ("10nF", "C_0603_1608Metric"): "C1589", ("1nF C0G", "C_0603_1608Metric"): "C163508", ("100pF C0G", "C_0603_1608Metric"): "C14858",
@@ -333,7 +346,7 @@ LCSC = {
     ("SS510 (100V 5A)", "D_SMC"): "C123944",
     ("ESD2CAN24DBZRQ1", "SOT-23"): "C5736151", ("MMBT3904", "SOT-23"): "C20526",
     ("AO3400A", "SOT-23"): "C20917", ("LM4040-2.5", "SOT-23"): "C111866",
-    ("LM2901", "SOIC-14_3.9x8.7mm_P1.27mm"): "C7932", ("74LVC08", "SOIC-14_3.9x8.7mm_P1.27mm"): "C468253",
+    ("LM2901B", "SOIC-14_3.9x8.7mm_P1.27mm"): "C22427890", ("74LVC08", "SOIC-14_3.9x8.7mm_P1.27mm"): "C468253",
     ("74LVC1G11", "SOT-23-6"): "C22046", ("10uH Isat>=3A", "L_Bourns_SRN6045TA"): "C2046332",
     ("3A slow-blow 32V 1206", "Fuse_1206_3216Metric"): "C1972473",  # Bourns SF-1206S300-2, "Slow Blow" in its datasheet;
     # 0437003.WR (C99539) is a fast-acting fuse (Littelfuse 437 datasheet title)

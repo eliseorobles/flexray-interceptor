@@ -86,7 +86,7 @@ def relevant():
 PARTS = relevant()
 
 
-def solve(inputs, fault):
+def solve(inputs, fault, start=None):
     """Voltages of all nodes. A node is a net, or a single pin that was lifted off its net."""
     kind = fault[0]
     pins = {p["ref"]: dict(p["pins"]) for p in PARTS}
@@ -98,7 +98,10 @@ def solve(inputs, fault):
     idx = {n: i for i, n in enumerate(sorted(names - set(fixed)))}
     size = len(idx)
     volt = {n: fixed.get(n, 0.0) for n in names}
-    state, gfet = None, {}
+    solve.last = None  # node voltages and transistor states, to start the next situation from
+    if start:
+        volt.update({n: v for n, v in start[0].items() if n in volt and n not in fixed})
+    state, gfet = None, dict(start[1]) if start else {}
     for _round in range(1500):
         A, b = [{} for _ in range(size)], [0.0] * size
 
@@ -182,6 +185,7 @@ def solve(inputs, fault):
         step = max(abs(x[i] - volt[n]) for n, i in idx.items())
         volt.update({n: x[i] for n, i in idx.items()})
         if new == state and step < 1e-4 and _round > 40:
+            solve.last = (dict(volt), dict(gfet))
             return {f"K{k}": volt[pins[f"K{k}"]["1"]] - volt[pins[f"K{k}"]["8"]] for k in (1, 2)}
         state = new
     UNSETTLED.append((inputs, fault))
@@ -270,8 +274,11 @@ def judge(f):
     bad = set()
     for case, (want, coils) in CASES.items():
         for floating in ((False, True) if f[0] == "open" else (False,)):
-            r = solve(want, f)
-            bad |= {(case, f, c) for c in coils if abs(r[c]) >= RELEASE}
+            # twice: from a dead board, and from "both links split", because a bridge across a gate can latch
+            solve(ALL, f)
+            split = solve.last
+            r = [solve(want, f), solve(want, f, split)]
+            bad |= {(case, f, c) for c in coils if max(abs(x[c]) for x in r) >= RELEASE}
     return bad, list(UNSETTLED)
 
 
@@ -283,3 +290,4 @@ if __name__ == "__main__":
     new = {f for c, f, _k in bad if not known(c, f)}
     print(f"cases that did not settle: {len(UNSETTLED)} {UNSETTLED[:4]}")
     print(f"{n} single faults, {len(held)} hold a relay in some situation, {len(new)} of them without an accepted reason")
+    sys.exit(1 if new or UNSETTLED or n < 150 else 0)

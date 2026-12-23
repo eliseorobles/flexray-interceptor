@@ -4,6 +4,21 @@
    "date": "2026-12-22",
    "reason": "circuit of version 1.2",
    "changes": 205
+  },
+  {
+   "date": "2026-12-22",
+   "reason": "draft 3: J5 vias, 5 V value set, LM2901B, R80, D14 not fitted",
+   "changes": 10
+  },
+  {
+   "date": "2026-12-22",
+   "reason": "draft 4: final v1.2",
+   "changes": 13
+  },
+  {
+   "date": "2026-12-23",
+   "reason": "U12, U13: rotation in the position file corrected",
+   "changes": 1
   }
  ],
  "parts": {
@@ -245,20 +260,20 @@
    }
   ],
   "R4": [
-   "53.6k 1%",
+   "84.5k 0.1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C23074",
+   "C705797",
    {
     "1": "5V",
     "2": "BUCK_FB"
    }
   ],
   "R5": [
-   "10.2k 1%",
+   "16k 0.1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C22772",
+   "C326732",
    {
     "1": "BUCK_FB",
     "2": "GND"
@@ -835,10 +850,10 @@
    }
   ],
   "U8": [
-   "LM2901",
+   "LM2901B",
    "Comparator:LM2901",
    "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm",
-   "C7932",
+   "C22427890",
    {
     "2": "A_OK",
     "4": "VREF",
@@ -1088,40 +1103,40 @@
    }
   ],
   "D13": [
-   "BAT54",
+   "not fitted",
    "Device:D_Schottky",
    "Diode_SMD:D_SOD-323",
-   "C7502694",
+   "",
    {
     "1": "SNS_RAIL",
     "2": "GND"
    }
   ],
   "R55": [
-   "8.2k 1%",
+   "15k 0.1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C25981",
+   "C326733",
    {
     "1": "5V",
     "2": "SNS_5V"
    }
   ],
   "R56": [
-   "10k 1%",
+   "16k 0.1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C25804",
+   "C326732",
    {
     "1": "SNS_5V",
     "2": "GND"
    }
   ],
   "R57": [
-   "220k",
+   "2M 1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C22961",
+   "C22976",
    {
     "1": "V5_OK",
     "2": "SNS_5V"
@@ -1158,10 +1173,10 @@
    }
   ],
   "D14": [
-   "BAT54",
+   "not fitted",
    "Device:D_Schottky",
    "Diode_SMD:D_SOD-323",
-   "C7502694",
+   "",
    {
     "1": "SNS_5V",
     "2": "GND"
@@ -1216,28 +1231,38 @@
   "C41": [
    "100nF 50V",
    "Device:C",
-   "Capacitor_SMD:C_0603_1608Metric",
-   "C14663",
+   "Capacitor_SMD:C_0402_1005Metric",
+   "C307331",
    {
     "1": "OV_VCC",
+    "2": "OV_MID"
+   }
+  ],
+  "C44": [
+   "100nF 50V",
+   "Device:C",
+   "Capacitor_SMD:C_0402_1005Metric",
+   "C307331",
+   {
+    "1": "OV_MID",
     "2": "GND"
    }
   ],
   "R90": [
-   "11.3k 1%",
+   "16.9k 0.1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C22860",
+   "C861156",
    {
     "1": "5V",
     "2": "SNS_OV"
    }
   ],
   "R91": [
-   "10k 1%",
+   "15k 0.1%",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C25804",
+   "C326733",
    {
     "1": "SNS_OV",
     "2": "GND"
@@ -1261,6 +1286,16 @@
    {
     "1": "VREF",
     "2": "OV_REF"
+   }
+  ],
+  "C45": [
+   "1nF 50V",
+   "Device:C",
+   "Capacitor_SMD:C_0402_1005Metric",
+   "C1523",
+   {
+    "1": "OV_REF",
+    "2": "GND"
    }
   ],
   "R93": [
@@ -1333,8 +1368,8 @@
    "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm",
    "C468253",
    {
-    "1": "BGE_RQ",
-    "2": "HWOK",
+    "1": "HWOK",
+    "2": "BGE_RQ",
     "3": "BGE",
     "4": "RELAY_RQ_1",
     "5": "BGE",
@@ -1342,8 +1377,8 @@
     "9": "RELAY_RQ_2",
     "10": "BGE",
     "8": "RELAY_2",
-    "12": "HWOK",
-    "13": "HWOK",
+    "12": "HWOK_L",
+    "13": "HWOK_L",
     "11": "HWOK_LED",
     "14": "3V3",
     "7": "GND"
@@ -1397,6 +1432,16 @@
    {
     "1": "BGE_RQ",
     "2": "GND"
+   }
+  ],
+  "R100": [
+   "10k",
+   "Device:R",
+   "Resistor_SMD:R_0402_1005Metric",
+   "C25744",
+   {
+    "1": "HWOK",
+    "2": "HWOK_L"
    }
   ],
   "LED4": [
@@ -1971,20 +2016,20 @@
    }
   ],
   "R80": [
-   "100",
+   "330 0.25W",
    "Device:R",
    "Resistor_SMD:R_0603_1608Metric",
-   "C22775",
+   "C441918",
    {
     "1": "SBU1",
     "2": "GND"
    }
   ],
   "D20": [
-   "1N4148W",
+   "BAV21W",
    "Device:D",
    "Diode_SMD:D_SOD-123",
-   "C81598",
+   "C113947",
    {
     "1": "IGN",
     "2": "IGN_IN"
@@ -2206,10 +2251,53 @@
    "MountingHole:MountingHole_3.2mm_M3",
    "",
    {}
+  ],
+  "FID1": [
+   "Fiducial",
+   "Mechanical:Fiducial",
+   "Fiducial:Fiducial_1mm_Mask2mm",
+   "",
+   {}
+  ],
+  "FID2": [
+   "Fiducial",
+   "Mechanical:Fiducial",
+   "Fiducial:Fiducial_1mm_Mask2mm",
+   "",
+   {}
+  ],
+  "FID3": [
+   "Fiducial",
+   "Mechanical:Fiducial",
+   "Fiducial:Fiducial_1mm_Mask2mm",
+   "",
+   {}
+  ],
+  "TP20": [
+   "GND",
+   "Connector:TestPoint",
+   "TestPoint:TestPoint_Pad_D1.5mm",
+   "",
+   {
+    "1": "GND"
+   }
+  ],
+  "TP21": [
+   "GND",
+   "Connector:TestPoint",
+   "TestPoint:TestPoint_Pad_D1.5mm",
+   "",
+   {
+    "1": "GND"
+   }
   ]
  },
  "order files": {
   "rotation": [
+   [
+    "^SOT-23-5",
+    0
+   ],
    [
     "^T?SOT-23",
     180

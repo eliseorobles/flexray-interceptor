@@ -156,23 +156,45 @@ def resistors_between(a, b):
 # Every pin on the nets that decide whether a link is split, terminated or driven, or whether 5 V is cut off. One extra
 # part here (a pull-up, a bridge around a gate, a resistor across a pair) could defeat the bypass, so the lists are exact.
 SAFETY_NETS = {
-    "HWOK": "U10.4 R60.1 R94.1 R98.1 R99.1 U11.2 U11.12 U11.13 TP13.1 U12.2 U13.2",
+    "HWOK": "U10.4 R60.1 R94.1 R98.1 R99.1 R100.1 U11.1 TP13.1 U12.2 U13.2", "HWOK_L": "R100.2 U11.12 U11.13",
     "WDO": "U7.8 R32.1 JP1.1 U10.1 TP15.1",
     "RAIL_OK": "U8.13 R52.1 R53.2 R54.1 JP2.1 U10.3 U14.1",
     "V5_OK": "U8.14 R57.1 R58.2 R59.1 U10.6",
-    "BGE_REQ": "U2.4 R95.1", "BGE_RQ": "R95.2 U11.1 R61.1", "BGE": "U11.3 U11.5 U11.10 TP16.1",
+    "BGE_REQ": "U2.4 R95.1", "BGE_RQ": "R95.2 U11.2 R61.1", "BGE": "U11.3 U11.5 U11.10 TP16.1",
     "RELAY_REQ_1": "U2.22 R96.1", "RELAY_RQ_1": "R96.2 U11.4 R62.1 U12.1", "RELAY_1": "U11.6 R72.1 LED5.2 TP17.1 U3.5 U4.5", "Q1_G": "Q1.1 R72.2 R73.1",
     "RELAY_REQ_2": "U2.24 R97.1", "RELAY_RQ_2": "R97.2 U11.9 R63.1 U13.1", "RELAY_2": "U11.8 R76.1 LED6.2 TP18.1 U5.5 U6.5", "Q2_G": "Q2.1 R76.2 R77.1",
     "K1_COIL": "K1.8 Q1.3 D15.2", "K2_COIL": "K2.8 Q2.3 D17.2", "Q4_G": "Q4.1 U12.4 R78.1", "Q5_G": "Q5.1 U13.4 R79.1",
     "K1_HI": "K1.1 Q4.3 D16.2 D24.2", "K2_HI": "K2.1 Q5.3 D18.2 D25.2",
     "BUCK_EN": "U1.2 R88.2 R89.1 C40.1 U14.7 D26.1", "BUCK_FB": "U1.1 R4.2 R5.1",
-    "SNS_OV": "U14.2 U14.6 R90.2 R91.1 C42.1", "OV_REF": "U14.3 U14.5 R92.2 R93.1", "OV_VCC": "U14.8 C41.1 D27.1 D28.1", "VREF": "U8.4 U8.6 U8.8 U8.10 U9.1 R34.2 R92.1",
+    "SNS_OV": "U14.2 U14.6 R90.2 R91.1 C42.1", "OV_REF": "U14.3 U14.5 R92.2 R93.1 C45.1", "OV_MID": "C41.2 C44.1", "OV_VCC": "U14.8 C41.1 D27.1 D28.1", "VREF": "U8.4 U8.6 U8.8 U8.10 U9.1 R34.2 R92.1",
     "CAR1_P": "J1.4 D7.1 K1.3 U3.13 TP30.1", "CAR1_M": "J1.3 D7.2 K1.7 U3.12 R70.2 TP31.1",
     "MOD1_P": "J1.2 D8.1 K1.2 U4.13 R71.2 TP32.1", "MOD1_M": "J1.1 D8.2 K1.6 U4.12 TP33.1",
     "CAR2_P": "J3.6 D9.1 K2.3 U5.13 TP34.1", "CAR2_M": "J3.5 D9.2 K2.7 U5.12 R74.2 TP35.1",
     "MOD2_P": "J3.3 D10.1 K2.2 U6.13 R75.2 TP36.1", "MOD2_M": "J3.2 D10.2 K2.6 U6.12 TP37.1",
     "K1_T1": "K1.4 R70.1", "K1_T2": "K1.5 R71.1", "K2_T1": "K2.4 R74.1", "K2_T2": "K2.5 R75.1",
 }
+
+
+def check_single_parts():
+    """Faults that one part or one solder bridge must not be able to cause (draft 4)."""
+    before = len(failures)
+    # the supplies of the monitors: a shorted capacitor there would silence them all
+    for n in ("OV_VCC",):
+        for p in circuit.PARTS:
+            if p["symbol"].startswith("Device:C") and set(p["pins"].values()) == {n, "GND"}:
+                fail(f"{p['ref']} alone from {n} to ground: shorted, it switches off all supply monitoring. Two in series")
+    # HWOK beside an output that depends on it: a solder bridge would hold it up
+    for ref, outputs in (("U11", (3, 6, 8, 11)),):
+        for o in outputs:
+            for q in (o - 1, o + 1):
+                if q not in (7, 14) and pin(ref, q) == "HWOK":
+                    fail(f"{ref}: HWOK on pin {q} beside output {o}")
+    # leakage of a clamp diode when hot shifts the thresholds that decide HWOK; these nodes never go negative
+    for ref in ("D13", "D14"):
+        if P[ref]["lcsc"]:
+            fail(f"{ref} must stay empty")
+    if len(failures) == before:
+        ok("no single capacitor or solder bridge silences the supply monitors or latches HWOK")
 
 
 def check_safety_nets():
@@ -256,7 +278,7 @@ def check_rules():
     div = [resistors_between("5V", "SNS_OV"), resistors_between("SNS_OV", "GND"), resistors_between("VREF", "OV_REF")]
     if u14 == {1: "RAIL_OK", 2: "SNS_OV", 3: "OV_REF", 4: "GND", 5: "OV_REF", 6: "SNS_OV", 7: "BUCK_EN", 8: "OV_VCC"} \
             and (pin("D27", 2), pin("D28", 2)) == ("CMP_VCC", "5V") \
-            and [[r["value"] for r in d] for d in div] == [["11.3k 1%"], ["10k 1%"], ["10k 1%"]] \
+            and [[r["value"] for r in d] for d in div] == [["16.9k 0.1%"], ["15k 0.1%"], ["10k 1%"]] \
             and (pin("D26", 1), pin("D26", 2)) == ("BUCK_EN", "OV_HOLD") and resistors_between("OV_REF", "OV_HOLD"):
         ok("over-voltage: U14 pulls BUCK_EN and RAIL_OK low, and has its supply before 5 V rises")
     else:
@@ -349,6 +371,7 @@ def check_rules():
     else:
         fail("LM2901 supply is not limited by R33 470 ohm and a 27 V zener")
 
+    check_single_parts()
     check_lock()
     check_values()
     check_cable()
@@ -366,10 +389,10 @@ DIODES = {  # ref: (cathode net, anode net)
 
 
 ACTIVE = {  # parts whose type the design depends on (open collector, open drain, polarity, thresholds)
-    "LMR51635XFDDCR": "U1", "TJA1082TT": "U3 U4 U5 U6", "TPS3430WDRCR": "U7", "LM2901": "U8", "LM4040-2.5": "U9", "74LVC1G11": "U10",
+    "LMR51635XFDDCR": "U1", "TJA1082TT": "U3 U4 U5 U6", "TPS3430WDRCR": "U7", "LM2901B": "U8", "LM4040-2.5": "U9", "74LVC1G11": "U10",
     "74LVC08": "U11", "74LVC1G38": "U12 U13", "LM2903": "U14", "AO3400A": "Q1 Q2", "AO3401A": "Q4 Q5", "MMBT3904": "Q3",
     "BZT52C12": "D16 D18", "BZT52C27": "D22", "SMBJ33CA": "D1 D3", "SMBJ24A": "D23", "ESD2CAN24DBZRQ1": "D7 D8 D9 D10",
-    "1N4148W": "D15 D17 D20 D24 D25 D26 D27 D28", "SS510 (100V 5A)": "D2 D4", "G6K-2F-Y DC5": "K1 K2",
+    "BAV21W": "D20", "1N4148W": "D15 D17 D24 D25 D26 D27 D28", "SS510 (100V 5A)": "D2 D4", "G6K-2F-Y DC5": "K1 K2",
     "3A slow-blow 32V 1206": "F1 F2 F3"}
 
 
@@ -386,7 +409,7 @@ RESISTORS = {  # both ends of every resistor that sets a level, a threshold or a
     "R81": "IGN Q3_B", "R82": "Q3_B GND", "R83": "Q3_C SBU2", "R84": "IGN IGN_SENSE", "R85": "IGN_SENSE GND",
     "R86": "COIL_OR COIL_SENSE", "R87": "COIL_SENSE GND", "R88": "12V_SYS BUCK_EN", "R89": "BUCK_EN GND",
     "R90": "5V SNS_OV", "R91": "SNS_OV GND", "R92": "VREF OV_REF", "R93": "OV_REF OV_HOLD", "R94": "HWOK GND", "R98": "HWOK GND", "R99": "HWOK GND",
-    "R95": "BGE_REQ BGE_RQ", "R96": "RELAY_REQ_1 RELAY_RQ_1", "R97": "RELAY_REQ_2 RELAY_RQ_2"}
+    "R95": "BGE_REQ BGE_RQ", "R100": "HWOK HWOK_L", "R96": "RELAY_REQ_1 RELAY_RQ_1", "R97": "RELAY_REQ_2 RELAY_RQ_2"}
 
 
 def number(ref):
@@ -442,6 +465,32 @@ def check_lock():
         ok(f"circuit equals the accepted one in circuit.lock.json ({len(circuit.PARTS)} parts)")
 
 
+def five_volt_margins():
+    """The 5 V output, its monitor and its cut-off against each other, every tolerance at its limit, -40 to 85 C.
+    LMR51635 VFB +-1 %; LM4040 grade A +-0.75 %; offset and input current over temperature: LM2901B 5.5 mV, 50 nA,
+    LM2901 and LM2903 15 mV, 500 nA (out of the pins); resistors: 0.1 % parts 25 ppm, others 100 ppm, over 65 C."""
+    from itertools import product
+    v = number
+    tol = lambda r: (0.001 + 25e-6 * 65) if "0.1%" in P[r]["value"] else (0.01 + 100e-6 * 65)  # noqa: E731
+    ends = lambda r: (v(r) * (1 - tol(r)), v(r) * (1 + tol(r)))  # noqa: E731
+    vos, ib = (0.0055, 50e-9) if P["U8"]["value"] == "LM2901B" else (0.015, 500e-9)
+    out = [0.8 * k * (1 + a / b) for k, a, b in product((0.99, 1.01), ends("R4"), ends("R5"))]
+    on, off, trip = [], [], []
+    for a, b, h, ref, o, i in product(ends("R55"), ends("R56"), ends("R57"), (2.5 * 0.9925, 2.5 * 1.0075), (-1, 1), (0, 1)):
+        s = ref + o * vos
+        on.append(a * (s / a + s / b + s / h - i * ib))
+        off.append((s / a + s / b + s / (h + 6667) - i * ib) / (1 / a + 2 / 3 / (h + 6667)))
+    for a, b, ref, o, i, j in product(ends("R90"), ends("R91"), (2.5 * 0.9925, 2.5 * 1.0075), (-1, 1), (0, 1), (0, 1)):
+        s = ref + j * 1e-6 * v("R92") + o * 0.015  # two inputs on each node
+        trip.append(a * (s / a + s / b - i * 1e-6))
+    print(f"     5 V worst case: output {min(out):.3f}-{max(out):.3f} V, monitor on below {max(on):.3f}, off above {min(off):.3f}, "
+          f"cut-off {min(trip):.3f}-{max(trip):.3f} V")
+    return [("5 V output above the monitor's switch-on, V", min(out) - max(on), 0.02),
+            ("monitor's switch-off above the transceivers' 4.729 V", min(off) - 4.729, 0.02),
+            ("cut-off above the highest 5 V output, V", min(trip) - max(out), 0.05),
+            ("cut-off below the 5.5 V limit, V", 5.5 - max(trip), 0.05), ("5 V output below 5.25 V", 5.25 - max(out), 0.05)]
+
+
 def check_values():
     """What the values add up to. A changed value is only visible here: the netlist checks compare connections."""
     v = number
@@ -458,11 +507,11 @@ def check_values():
     rail, five = monitor("R50", "R51", "R52", "12V", 3.33), monitor("R55", "R56", "R57", "5V", None)
     twd = 77.4 * v("C30") * 1e6 + 0.055  # TPS3430 equation 4
     limits = [
-        ("5 V output", 0.8 / div("R4", "R5"), 4.95, 5.05), ("over-voltage trip", 2.5 / div("R90", "R91"), 5.25, 5.40),
+        ("5 V output", 0.8 / div("R4", "R5"), 5.00, 5.05), ("over-voltage trip", 2.5 / div("R90", "R91"), 5.25, 5.40),
         ("over-voltage filter, us", 1e6 * v("C42") / (1 / v("R90") + 1 / v("R91")), 0, 1.0),
         ("restart level after a trip", (0.85 + (2.5 - 0.85) * v("R93") / (v("R92") + v("R93"))) / div("R90", "R91"), 1.5, 3.0),
         ("12 V monitor on", rail[0], 10.2, 10.6), ("12 V monitor off", rail[1], 9.7, 10.1),
-        ("5 V monitor on", five[0], 4.60, 4.70), ("5 V monitor off", five[1], 4.48, 4.58),
+        ("5 V monitor on", five[0], 4.82, 4.90), ("5 V monitor off", five[1], 4.80, 4.88),
         ("input monitors equal the rail's", abs(div("R40", "R41") - div("R50", "R51")) + abs(div("R45", "R46") - div("R50", "R51")), 0, 1e-6),
         ("watchdog time, s", twd, 0.12, 0.145), ("SET1 with 5 V", 5 * div("R30", "R31"), 2.5, 3.5),
         ("EN at 12 V", 12 * div("R88", "R89"), 2.5, 6), ("EN at a 53.3 V clamp", 53.3 * div("R88", "R89"), 0, 30),
@@ -472,6 +521,8 @@ def check_values():
         ("upper switch pull-ups", max(v("R78"), v("R79")), 4700, 10000), ("HWOK pull-downs with R60", 1 / (1 / v("R94") + 1 / v("R98") + 1 / v("R99")) + v("R60"), 1000, 8200),
         ("weakest single HWOK pull-down", max(v("R94"), v("R98"), v("R99")), 1000, 10000),
         ("TXEN pull-ups", max(v(f"R{n}") for n in range(20, 24)), 4700, 10000)]
+    limits += [(f"worst case: {n}", x, lo, 9.9) for n, x, lo in five_volt_margins()]
+    limits += [("R80 with SBU1 driven to 5.25 V, W", 5.25 ** 2 / v("R80"), 0, 0.125)]
     before = len(failures)
     for name, x, lo, hi in limits:
         if not lo <= x <= hi:
@@ -597,10 +648,22 @@ def check_firmware_pins():
 # What each text printed at a connector promises: text -> (reference it must stand next to, nets that must be on it)
 SILK = {
     "F": {"J1 LINK1": ("J1", "CAR1_P MOD1_P"), "J3 LINK2+AUX": ("J3", "CAR2_P MOD2_P AUX_H"), "J2 12V A": ("J2", "VIN_A_RAW"),
-          "J6 12V B+IGN": ("J6", "VIN_B_RAW IGN_IN"), "LISTEN": ("JP2", "RAIL_OK GND"), "WDO>RUN": ("JP1", "WDO RUN"),
-          "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2  2026-12": None, "RESEARCH ONLY - NOT ASIL": None},
-    "B": {"J1 LINK1 MOD-CAR": ("J1", "CAR1_P MOD1_P"), "J3 LINK2 + AUX": ("J3", "CAR2_P MOD2_P AUX_H"),
-          "J2 12V A + K-CAN": ("J2", "VIN_A_RAW KCAN_H"), "J6 12V B + IGN": ("J6", "VIN_B_RAW IGN_IN")}}
+          "J6 12V B+IGN": ("J6", "VIN_B_RAW IGN_IN"), "LISTEN ONLY": ("JP2", "RAIL_OK GND"), "CAP ON =": ("JP2", "RAIL_OK GND"),
+          "JP1 KEEP": ("JP1", "WDO RUN"), "CLOSED": ("JP1", "WDO RUN"), "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2-d4  2026-12": None, "S/N:": None,
+          "RESEARCH ONLY - NOT ASIL": None},
+    "B": {"J1 LINK 1": ("J1", "CAR1_P MOD1_P"), "J3 LINK 2 + AUX": ("J3", "CAR2_P MOD2_P AUX_H"),
+          "J2 POWER A + K-CAN": ("J2", "VIN_A_RAW KCAN_H"), "J6 POWER B + IGN": ("J6", "VIN_B_RAW IGN_IN"),
+          **{t: ("J1", n) for t, n in (("MOD1", "MOD1_P MOD1_M"), ("CAR1", "CAR1_P CAR1_M"), ("LINK1 P", "MOD1_P CAR1_P"), ("LINK1 M", "MOD1_M CAR1_M"))},
+          **{t: ("J3", n) for t, n in (("MOD2", "MOD2_P MOD2_M"), ("CAR2", "CAR2_P CAR2_M"), ("LINK2 P", "MOD2_P CAR2_P"), ("LINK2 M", "MOD2_M CAR2_M"),
+                                       ("AUX  H  L", "AUX_H AUX_L"))},
+          **{t: ("J2", n) for t, n in (("KCAN H", "KCAN_H"), ("KCAN L", "KCAN_L"), ("+12V A", "VIN_A_RAW"), ("GND A", "GND"))},
+          **{t: ("J6", n) for t, n in (("IGN", "IGN_IN"), ("+12V B", "VIN_B_RAW"), ("GND B", "GND"))}}}
+# Labels at single pins: text -> (connector, axis, pins). The text must be in line with these pins and no other (draft 4:
+# the old label on the back named the rows for the columns).
+PIN_LABELS = {"MOD1": ("J1", "x", "1 2"), "CAR1": ("J1", "x", "3 4"), "LINK1 P": ("J1", "y", "2 4"), "LINK1 M": ("J1", "y", "1 3"),
+              "MOD2": ("J3", "x", "1 2 3"), "CAR2": ("J3", "x", "4 5 6"), "LINK2 P": ("J3", "y", "3 6"), "LINK2 M": ("J3", "y", "2 5"),
+              "AUX  H  L": ("J3", "y", "1 4"), "KCAN H": ("J2", "y", "4"), "KCAN L": ("J2", "y", "3"), "+12V A": ("J2", "y", "2"),
+              "GND A": ("J2", "y", "1"), "IGN": ("J6", "y", "3"), "+12V B": ("J6", "y", "2"), "GND B": ("J6", "y", "1")}
 
 
 def check_footprints():
@@ -729,11 +792,23 @@ def check_pcb(tmp):
     # net class fails. Locked hand routes are deliberate (for example the 0.2 mm SBU2 channel).
     # The router may also lay copper in the buck area: list foreign copper there.
     r3 = run([sys.executable, str(SCRIPTS / "pcb_checks.py"), str(PCB)])
-    narrow, foreign, gates = __import__("json").loads(r3.stdout.strip().splitlines()[-1])
+    narrow, foreign, gates, (hole_count, holes), screws, stale = __import__("json").loads(r3.stdout.strip().splitlines()[-1])
     if gates:
         fail(f"PCB: one broken track or via of HWOK leaves these gates floating: {gates[:4]}")
     else:
         ok("PCB: no single broken track or via of HWOK leaves a relay gate floating")
+    if stale:
+        fail(f"PCB: copper pours are not filled with the project's rules: {stale}")
+    else:
+        ok("PCB: copper pours equal a fresh fill with the project's rules")
+    if screws:
+        fail(f"PCB: copper under a mounting screw: {screws}")
+    else:
+        ok("PCB: only ground under the four mounting screws (7 mm)")
+    if holes or hole_count < 400:
+        fail(f"PCB: holes or slots closer than 0.25 mm, of {hole_count}: {holes[:6]}")
+    else:
+        ok(f"PCB: all {hole_count} holes and slots at least 0.25 mm apart")
     if narrow:
         fail(f"PCB: tracks narrower than their net class (net: mm): {narrow}")
     else:

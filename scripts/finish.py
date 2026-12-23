@@ -33,23 +33,31 @@ def text(board, s, x, y, size=1.0, rot=0, layer=pcbnew.F_SilkS):
 
 
 # Connector names go on the back: on the front they would run over the input fuses and diodes
-BACK_LABELS = [  # text, x, y, size, rotation
-    ("J1 LINK1 MOD-CAR", 16.2, 16.0, 1.0, 90), ("J3 LINK2 + AUX", 16.2, 37.0, 1.0, 90),
-    ("J2 12V A + K-CAN", 16.2, 60.0, 1.0, 90), ("J6 12V B + IGN", 16.2, 82.0, 1.0, 90),
+BACK_LABELS = [  # drawn mirrored; MOD and CAR are the columns, P and M the rows
+    ("MOD1", 9.5, 10.0, 1.0, 90), ("CAR1", 12.5, 10.0, 1.0, 90), ("LINK1 P", 16.8, 13.0, 1.0, 0), ("LINK1 M", 16.8, 16.0, 1.0, 0),
+    ("MOD2", 9.5, 28.0, 1.0, 90), ("CAR2", 12.5, 28.0, 1.0, 90), ("LINK2 P", 16.8, 31.0, 1.0, 0), ("LINK2 M", 16.8, 34.0, 1.0, 0),
+    ("AUX  H  L", 17.6, 37.0, 1.0, 0), ("KCAN H", 14.5, 51.0, 1.0, 0), ("KCAN L", 14.5, 54.0, 1.0, 0), ("+12V A", 14.5, 57.0, 1.0, 0),
+    ("GND A", 14.5, 60.0, 1.0, 0), ("IGN", 14.5, 76.0, 1.0, 0), ("+12V B", 14.5, 79.0, 1.0, 0), ("GND B", 14.5, 82.0, 1.0, 0),
+    ("J1 LINK 1", 13.0, 19.2, 1.0, 0), ("J3 LINK 2 + AUX", 14.0, 40.2, 1.0, 0), ("J2 POWER A + K-CAN", 16.0, 63.6, 1.0, 0),
+    ("J6 POWER B + IGN", 16.0, 85.6, 1.0, 0),
 ]
 # On the front the footprints' own names sit off the board edge: short names right of the pads instead
 FRONT_NAMED = ("J1", "J2", "J3", "J6")
-FRONT_NAMES = [("J1 LINK1", 11.5, 8.0, 0.9, 0), ("J3 LINK2+AUX", 8.0, 25.9, 0.9, 0),
-               ("J2 12V A", 12.1, 54.5, 0.9, 90), ("J6 12V B+IGN", 12.1, 75.0, 0.9, 90)]
+FRONT_NAMES = [("J1 LINK1", 11.5, 8.0, 1.0, 0), ("J3 LINK2+AUX", 8.0, 25.9, 1.0, 0),
+               ("J2 12V A", 12.1, 54.5, 1.0, 90), ("J6 12V B+IGN", 12.1, 75.0, 1.0, 90)]
 LABELS = [  # text, x, y, size, rotation
-    ("OBD-C  NOT USB!", 67.5, 88.6, 0.9, 0),
-    ("FlexRay v1.2  2026-12", 57.0, 21.5, 1.0, 0),
-    ("RESEARCH ONLY - NOT ASIL", 80.0, 98.6, 0.8, 0),
+    ("OBD-C  NOT USB!", 67.5, 88.6, 1.0, 0),
+    ("FlexRay v1.2-d4  2026-12", 57.0, 21.5, 1.0, 0), ("S/N:", 50.5, 23.4, 1.0, 0),
+    ("RESEARCH ONLY - NOT ASIL", 80.0, 98.6, 1.0, 0),
 ]
 
 
 # Reference names that would land on a neighbour: ref -> offset from the part, mm
-REF_OFFSET = {**{f"TP{n}": (2.6, 0.0) for n in range(30, 38)}, "F1": (4.3, -1.6), "F2": (4.3, -1.6), "F3": (0.0, 3.4), "U12": (4.0, 2.4), "U13": (4.0, 2.4)}
+REF_OFFSET = {**{f"TP{n}": (2.9, 0.0) for n in range(30, 38)}, "F1": (4.3, -1.6), "F2": (4.3, -1.6), "F3": (0.0, 3.4), "U12": (4.0, 1.7), "U13": (4.0, 1.7)}
+REF_OFFSET |= {"TP18": (0.0, 1.8), "TP20": (0.0, -1.6), "TP21": (0.0, -1.6)}
+# The row of test points along the edge: names turned, a horizontal name is wider than the distance to the next point
+REF_TURNED = {f"TP{n}": (0.0, 3.1) for n in (19, 13, 14, 15, 16, 17)}
+NO_REF = {"JP1", "JP2"}  # their function is printed instead
 
 
 def drop_crumbs(board):
@@ -186,6 +194,19 @@ def gnd_h(board):
     return pcbnew.ToMM(board.GetBoardEdgesBoundingBox().GetBottom())
 
 
+def draw_labels(board, positions):
+    for t in [d for d in board.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT)]:
+        board.Remove(t)  # idempotent: remove labels from an earlier run
+    for s, x, y, size, rot in LABELS + FRONT_NAMES:
+        text(board, s, x, y, size, rot)
+    for s, x, y, size, rot in BACK_LABELS:
+        t = text(board, s, x, y, size, rot, pcbnew.B_SilkS)
+        t.SetMirrored(True)
+    for ref, label, dx, dy in (("JP1", "JP1 KEEP", 0.9, 2.5), ("JP1", "CLOSED", 0.9, 4.0), ("JP2", "CAP ON =", -4.9, 0.6), ("JP2", "LISTEN ONLY", -6.3, 2.2)):  # jumper functions next to them
+        c = positions[ref]
+        text(board, label, pcbnew.ToMM(c.x) + dx, pcbnew.ToMM(c.y) + dy, 1.0)
+
+
 def main():
     board = pcbnew.LoadBoard(str(PCB))
     board.GetDesignSettings().m_TrackMinWidth = mm(0.1)  # same as gen_pcb.py (JLCPCB minimum 0.09 mm)
@@ -198,25 +219,22 @@ def main():
         positions[fp.GetReference()] = fp.GetPosition()
         ref = fp.Reference()
         # H: mounting holes; U2: the Pico's reference would sit on the board edge
-        keep = ref.GetText().startswith(KEEP) and not ref.GetText().startswith("H") and ref.GetText() != "U2" \
+        keep = ref.GetText().startswith(KEEP) and not ref.GetText().startswith(("H", "FID")) and ref.GetText() != "U2" \
             and ref.GetText() not in FRONT_NAMED
         ref.SetVisible(keep)
-        ref.SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
-        ref.SetTextThickness(mm(0.12))
+        ref.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))  # JLCPCB prints 1.0 mm / 0.15 mm lines and up
+        ref.SetTextThickness(mm(0.15))
+        if ref.GetText() in NO_REF:
+            ref.SetVisible(False)
+        if ref.GetText() in REF_TURNED:
+            dx, dy = REF_TURNED[ref.GetText()]
+            ref.SetTextAngleDegrees(90)
+            ref.SetPosition(fp.GetPosition() + pcbnew.VECTOR2I(mm(dx), mm(dy)))
         if ref.GetText() in REF_OFFSET:
             dx, dy = REF_OFFSET[ref.GetText()]
             ref.SetPosition(fp.GetPosition() + pcbnew.VECTOR2I(mm(dx), mm(dy)))
         fp.Value().SetVisible(False)
-    for t in [d for d in board.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT)]:
-        board.Remove(t)  # idempotent: remove labels from an earlier run
-    for s, x, y, size, rot in LABELS + FRONT_NAMES:
-        text(board, s, x, y, size, rot)
-    for s, x, y, size, rot in BACK_LABELS:
-        t = text(board, s, x, y, size, rot, pcbnew.B_SilkS)
-        t.SetMirrored(True)
-    for ref, label, dx, dy in (("JP1", "WDO>RUN", 4.6, 0.0), ("JP2", "LISTEN", -4.3, 1.27)):  # jumper functions next to them
-        c = positions[ref]
-        text(board, label, pcbnew.ToMM(c.x) + dx, pcbnew.ToMM(c.y) + dy, 0.8)
+    draw_labels(board, positions)
     filler = pcbnew.ZONE_FILLER(board)
     filler.Fill(board.Zones())
     stitch(board)

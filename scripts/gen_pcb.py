@@ -54,13 +54,15 @@ FIXED = {
     "C30": (48.9, 51.7, 180),                                    # watchdog timing, U7 pin 2
     "TP11": (44.9, 63.4, 0),       # 5 V test point at the buck output, away from the 3V3 one
     # enable filter at U1 pin 2; over-voltage comparator below the buck, outside its hot loop
-    "C40": (30.3, 82.35, 180), "U14": (44.5, 86.7, 0), "C41": (49.75, 85.3, 0), "C42": (39.25, 86.07, 180),
+    "C40": (30.3, 82.35, 180), "U14": (44.5, 86.7, 0), "C41": (48.9, 85.38, 270), "C44": (50.0, 85.38, 270), "C45": (43.25, 90.55, 270), "C42": (39.25, 86.07, 180),
     "R90": (50.0, 87.2, 180), "R91": (50.0, 88.9, 0), "R92": (54.3, 87.2, 180),
     "D27": (54.3, 85.0, 0), "D28": (53.85, 89.6, 0),           # its supply
     "R94": (63.7, 49.2, 0),        # HWOK pull-down at U11 pin 2
-    "R95": (72.3, 53.5, 180), "R96": (72.3, 55.2, 180), "R97": (72.3, 56.9, 180),  # requests, right of U11
+    "R95": (72.36, 53.5, 180), "R100": (70.41, 52.5, 90), "C34": (72.005, 50.62, 0), "R96": (72.3, 55.2, 180), "R97": (72.3, 56.9, 180),  # requests, right of U11
     "R93": (39.0, 88.2, 180), "D26": (39.0, 90.6, 0), "R89": (39.0, 92.55, 0), "R88": (39.0, 94.15, 180),
     "D23": (47.45, 92.6, 180),      # comma surge clamp right behind F3
+    "TP20": (54.5, 9.0, 0), "TP21": (54.25, 30.25, 0),  # ground for the scope, beside the bus test points
+    "FID1": (8.0, 45.5, 0), "FID2": (45.0, 5.25, 0), "FID3": (90.0, 92.0, 0),
     "JP2": (95.5, 67.0, 0),        # LISTEN header at the board edge, easy to reach
 }
 
@@ -90,7 +92,7 @@ PREROUTE = [
     ("RAIL_OK", 0.2, [("U14", "1"), (40.2, 84.8)]),
     ("SNS_OV", 0.2, [("U14", "2"), (43.3, 86.1), (44.5, 87.34), ("U14", "6")]),
     ("OV_REF", 0.2, [("U14", "3"), (43.3, 87.36), (44.5, 88.6), ("U14", "5")]),
-    ("HWOK", 0.2, [("U11", "2"), (62.3, 51.65), (62.3, 49.9), ("R94", "1")]),
+    ("HWOK", 0.2, [("U11", "1"), (62.88, 50.81), ("R94", "1")]),
     ("BUCK_EN", 0.2, [(36.9, 84.6), (36.5, 85.0), (36.5, 92.475), ("R88", "2")]),
     ("BUCK_EN", 0.2, [(36.5, 90.6), ("D26", "1")]), ("BUCK_EN", 0.2, [(36.5, 92.475), (36.575, 92.55), ("R89", "1")]),
     ("OV_HOLD", 0.2, [("R93", "2"), ("D26", "2")]), ("OV_REF", 0.2, [("R93", "1"), ("U14", "3")]),
@@ -99,7 +101,9 @@ PREROUTE = [
     ("12V_SYS", 1.5, [("C1", "1"), (31.0, 88.6), (33.0, 90.6), (36.2, 96.6), (51.4, 96.6), ("F3", "1")]),
     ("12V_SYS", 0.4, [("R88", "1"), (39.825, 96.6)]),
     ("SNS_OV", 0.2, [("U14", "2"), ("C42", "1")]),
-    ("OV_VCC", 0.3, [("U14", "8"), ("C41", "1"), (49.3, 84.2), (51.9, 84.2), ("D27", "1")]),
+    ("OV_VCC", 0.3, [("U14", "8"), (48.27, 84.87), ("C41", "1"), (49.3, 84.2), (51.9, 84.2), ("D27", "1")]),
+    ("OV_VCC", 0.2, [(49.95, 87.58), (49.95, 86.6), (49.78, 86.43), (48.44, 86.43), (48.27, 86.26), (48.27, 84.87)]),
+    ("OV_MID", 0.2, [("C41", "2"), ("C44", "1")]),  # no bridge between neighbouring pads shorts both,
     ("12V_SYS", 1.5, [("D4", "1"), (24.8, 87.6), (27.2, 86.8)]),
     # inputs: connector - fuse - TVS - OR diode, and the TVS ground straight to the ground pin
     ("VIN_A_RAW", 1.5, [("J2", "2"), ("F1", "1")]), ("VIN_B_RAW", 1.5, [("J6", "2"), ("F2", "1")]),
@@ -313,16 +317,23 @@ PREROUTE += [
     ("AUX_H", 0.2, [("J3", "4"), (12.5, 39.364), *_ah, (62.68, 90.8)], "I"),
     ("KCAN_L", 0.2, [(58.78, 89.4), (58.78, 89.7), (58.0, 90.9), ("J5", "A3")]),
     ("KCAN_H", 0.2, [(57.95, 89.4), (57.5, 90.2), ("J5", "A2")]),
+    # A12, B1 and B12 to the shell tabs: plated slots into every ground layer (a via here cut into the slot, 2026-12-22)
+    ("GND", 0.3, [("J5", "A12"), (64.0, 92.485)]), ("GND", 0.4, [("J5", "B12"), (56.0, 93.785)]),
+    ("GND", 0.3, [("J5", "B1"), (64.0, 93.785)]),
     ("GND", 0.3, [("J5", "A1"), (57.0, 89.7), (57.12, 89.5)]),  # A1 between SBU2 and KCAN_H
     ("AUX_L", 0.2, [(61.85, 90.8), (62.0, 91.2), ("J5", "A10")]),
     ("AUX_H", 0.2, [(62.68, 90.8), (62.5, 91.2), ("J5", "A11")]),
 ]
 OTHER_VIAS += [("KCAN_L", 58.78, 89.4, 0.6, 0.3), ("KCAN_H", 57.95, 89.4, 0.6, 0.3), ("GND", 57.12, 89.5, 0.6, 0.3),
                ("AUX_L", 61.85, 90.8, 0.6, 0.3), ("AUX_H", 62.68, 90.8, 0.6, 0.3)]
+# ground at the scope pads TP20 and TP21, and in the pour between the link 2 parts
+OTHER_VIAS += [("GND", 54.5, 10.25, 0.6, 0.3), ("GND", 53.0, 30.75, 0.6, 0.3), ("GND", 45.0, 28.25, 0.6, 0.3),
+               ("GND", 35.75, 88.75, 0.6, 0.3)]  # the last one: the strip left of BUCK_EN
 GND_VIAS = [v for _p, v in GND_VIA_TRACKS]
 # No automatic ground via inside the other nets' copper areas (they are filled only after routing).
 NO_VIA = [(29.9, 72.4, 35.8, 76.2), (27.4, 68.4, 45.4, 72.4), (32.6, 77.9, 41.1, 84.7), (23.0, 81.0, 32.6, 90.2)]
-NO_FANOUT = {"U1"}  # its ground vias are placed by hand
+CONVERTER = (23.0, 66.0, 47.0, 90.2)  # no thermal reliefs here
+NO_FANOUT = {"U1", "J5"}  # U1: ground vias placed by hand. J5: no room for a via beside the shield slots, the pins use the shell
 UNDER_PICO = {"C13"}  # placed under the socketed Pico (8.5 mm headers): no courtyard
 EP_VIA_IN_PAD = {"U7"}  # TPS3430 exposed pad: the only place a via may sit in a pad
 
@@ -337,7 +348,7 @@ REGIONS = [
     ("input", (34, 48, 49.5, 67), [(15, ["C2", "C3", "C4", "C5"]), (6, ["TP10"])]),
     ("superv", (50.5, 50, 75.5, 90), [
         (12, ["U7", "C31", "R30", "R31", "R35", "R64", "R32", "JP1"]),
-        (13, ["U11", "C34", "R61", "R62", "R63", "LED4", "R65", "LED5", "R66", "LED6", "R67"]),
+        (13, ["U11", "R61", "R62", "R63", "LED4", "R65", "LED5", "R66", "LED6", "R67"]),
         (25, ["U8", "U9", "R34"] + _seq("R", 40, 59) + _seq("D", 11, 14))]),
     ("ign", (76, 61, 99.5, 91.5), [(8, ["U10", "C33", "R60"]), (12, ["D6", "LED2", "R8", "R86", "R87"]),
                                    (14, ["Q3", "R81", "R82", "R83", "R80"]), (14, ["D20", "D21", "R84", "R85"]),
@@ -528,6 +539,21 @@ def add_copper(board, fps, nets):
             continue
         for p in fp.Pads():
             if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and p.GetNetname() == "GND":
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+    small_part_reliefs(fps.values())
+
+
+def small_part_reliefs(footprints):
+    """Ground pads of 0402 and 0603 parts get spokes instead of solid copper, so that both ends melt together and no part
+    stands up. Not in the converter area, where the loops count. Each such pad also has its own track and via."""
+    x0, y0, x1, y1 = CONVERTER
+    for fp in footprints:
+        c = fp.GetPosition()
+        if not any(k in str(fp.GetFPID().GetLibItemName()) for k in ("_0402_", "_0603_")) or \
+                x0 <= pcbnew.ToMM(c.x) <= x1 and y0 <= pcbnew.ToMM(c.y) <= y1:
+            continue
+        for p in fp.Pads():
+            if p.GetNetname() == "GND":
                 p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
 
 

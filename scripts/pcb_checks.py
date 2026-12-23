@@ -1,12 +1,18 @@
 """PCB copper checks for check.py (run in a separate process, pcbnew is heavy).
 
-Prints one JSON line: [narrow, foreign, gates]
+Prints one JSON line: [narrow, foreign, gates, holes, screws, stale]
 - narrow: {net: mm} of unlocked tracks longer than 1 mm that are narrower than their net class, except
   necks of at most 2 mm and at least 0.2 mm that end within 1 mm of a pad of their own net, and
   signal nets of the 0.2 mm default class, which may neck to 0.1 mm (JLCPCB minimum 0.09 mm).
   The router's neck-down fallback can lay 12V_SYS at 0.15 mm, and KiCad DRC
   does not treat a net-class width as a minimum. Locked hand routes are deliberate (0.2 mm SBU2 channel).
 - gates: inputs of the relay gates that would float if one track or via of HWOK broke
+- holes: pairs of drilled holes or slots closer than the project's hole-to-hole limit. KiCad's own rule skips slots
+  (two ground vias cut into the shield slots of J5 and no report said so, 2026-12-22)
+- screws: copper on the outer layers, other than ground, under the head or washer of a mounting screw (7 mm across).
+  Only solder mask would lie between (a 5 V track ran under H2, draft 3)
+- stale: layers whose stored copper pour differs from a fresh fill with the rules in the project file (a board loaded
+  without its project file was filled with other rules, and every other check was green, draft 4)
 - foreign: unlocked copper of other nets inside gen_pcb.ROUTER_KEEPOUTS (the buck area), counting the track width
   (tolerance 0.05 mm). On F.Cu, nets
   with a pad inside the area may run there; on In2.Cu and B.Cu only GND tracks; vias only of nets with a
@@ -112,5 +118,38 @@ def floating_gates(net, gates, holders):
     return sorted(lost)
 
 
-gates = floating_gates("HWOK", {"U11.2", "U12.2", "U13.2"}, {"U10.4", "R94.1", "R98.1", "R99.1"})
-print(json.dumps([narrow, sorted(foreign), gates]))
+gates = floating_gates("HWOK", {"U11.1", "U12.2", "U13.2"}, {"U10.4", "R94.1", "R98.1", "R99.1"})
+
+
+def close_holes(limit=pcbnew.FromMM(0.25)):
+    """Every drilled hole and slot against every other one, plated or not."""
+    holes = [(f"{f.GetReference()}.{p.GetNumber() or 'peg'}", p.GetEffectiveHoleShape())
+             for f in board.GetFootprints() for p in f.Pads() if p.HasHole()]
+    holes += [(f"{t.GetNetname()} via at {M(t.GetPosition().x):.2f},{M(t.GetPosition().y):.2f}", t.GetEffectiveHoleShape())
+              for t in tracks if t.GetClass() == "PCB_VIA"]
+    return len(holes), [f"{a} / {b}" for i, (a, sa) in enumerate(holes) for b, sb in holes[:i] if sa.Collide(sb, limit)]
+
+
+def under_screws(radius=3.5):
+    """M3 screw heads and washers: nothing but ground may lie under them."""
+    out = set()
+    for f in board.GetFootprints():
+        if not f.GetReference().startswith("H"):
+            continue
+        disc = pcbnew.SHAPE_CIRCLE(f.GetPosition(), pcbnew.FromMM(radius))
+        for item in [*tracks, *(p for g in board.GetFootprints() if g.GetReference() != f.GetReference() for p in g.Pads())]:
+            if item.GetNetname() != "GND" and any(item.IsOnLayer(la) and item.GetEffectiveShape(la).Collide(disc, 0) for la in (pcbnew.F_Cu, pcbnew.B_Cu)):
+                out.add(f"{item.GetNetname() or 'pad'} at {f.GetReference()}")
+    return sorted(out)
+
+
+def stale_fill():
+    pour = [z for z in board.Zones() if not z.GetIsRuleArea()]
+    area = lambda: [(board.GetLayerName(la), z.GetFilledPolysList(la).Area() / 1e12) for z in pour for la in z.GetLayerSet().Seq()]  # noqa: E731
+    old = area()
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    return [f"{n}: {a:.1f} mm2 stored, {b:.1f} fresh" for (n, a), (_n, b) in zip(old, area()) if abs(a - b) > 0.5]
+
+
+# stale_fill() refills the board in memory, so it comes last
+print(json.dumps([narrow, sorted(foreign), gates, close_holes(), under_screws(), stale_fill()]))

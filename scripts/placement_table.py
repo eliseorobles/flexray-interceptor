@@ -25,8 +25,8 @@ def direction(dx, dy):
 # ref prefix -> (pad to look at, meaning)
 KINDS = [
     (r"^D23$", "1", "TVS: cathode (band)"), (r"^D(2|4|6)$", "1", "Schottky: cathode (band)"),
-    (r"^D(15|17|20|24|25|26)$", "1", "diode: cathode (band)"), (r"^D(16|18|22)$", "1", "zener: cathode (band)"),
-    (r"^D(11|12|13|14)$", "1", "BAT54W: cathode"), (r"^D(7|8|9|10)$", "3", "ESD2CAN24: ground pin 3"),
+    (r"^D(15|17|20|24|25|26|27|28)$", "1", "diode: cathode (band)"), (r"^D(16|18|22)$", "1", "zener: cathode (band)"),
+    (r"^D(11|12)$", "1", "BAT54W: cathode"), (r"^D(7|8|9|10)$", "3", "ESD2CAN24: ground pin 3"),
     (r"^D21$", "3", "BAT54S: pin 3 (centre tap)"), (r"^LED\d$", "1", "LED: cathode"),
     (r"^C1$", "2", "electrolytic: minus (marked side)"),
     (r"^U(1|3|4|5|6|7|8|10|11|12|13|14)$", "1", "IC: pin 1 (dot)"), (r"^U9$", "1", "LM4040: pin 1 (cathode)"),

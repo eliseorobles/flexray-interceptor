@@ -398,7 +398,7 @@ def page_power():
            "R1/R2: bleed, so diode leakage does not look like a present input.\n"
            "C2+C3 and C4+C5: two in series, so one cracked capacitor cannot short the 12 V rail. C6-C8 are single: F1/F2 blow.", 13, 98)
 
-    s.box(11, 106, 250, 182, "5 V supply: LMR51635XF synchronous step-down converter, 400 kHz, 5.00 V")
+    s.box(11, 106, 250, 182, "5 V supply: LMR51635XF synchronous step-down converter, 400 kHz, 5.03 V")
     s.p("U1", 103, 140, ref_at=(-11, -8.5, "left"), val_at=(-6, -8.5, "left"))
     s.w((30, 135), ("U1", "3"))
     s.pw("12V_SYS", (30, 135))
@@ -668,7 +668,7 @@ def page_monitor():
     s.p("JP2", 168, 133, ref_at=(3, 0, "left"), val_at=(3, 2, "left"))
     s.w((164, 126), ("JP2", "1"))
     s.gnd(("JP2", "2"))
-    s.text("12 V channels switch at about 10.4 V rising / 9.9 V falling, the 5 V channel at 4.64 / 4.52 V. Outputs are open collector.\n"
+    s.text("12 V channels switch at about 10.4 V rising / 9.9 V falling, the 5 V channel at 4.86 / 4.84 V. Outputs are open collector.\n"
            "RAIL_OK and V5_OK are pulled up from 5 V, so they are low whenever 5 V is missing.\n"
            "Cap on JP2 (LISTEN): the board can never transmit or open a relay.", 13, 194)
     s.box(212, 12, 319, 88, "Comparator supply and 2.5 V reference")
@@ -734,12 +734,18 @@ def page_monitor_ov(s):
     s.w(("D27", "1"), (276, 161), (294, 161), ("U14", "8"))
     s.w(("D28", "1"), (264, 171), (264, 161))
     s.w((276, 161), ("C41", "1"))
+    s.p("C44", 276, 180)
+    s.w(("C41", "2"), ("C44", "1"))
+    s.l("OV_MID", (276, 174), "l")
     s.l("CMP_VCC", ("D27", "2"), "l", 2)
     s.pw("5V", ("D28", "2"), 2, "l")
     s.l("OV_VCC", (279, 161))
     s.p("#FLG05", 289, 161)
-    s.gnd(("U14", "4"), ("C41", "2"))
-    s.text("Trips at 5.33 V: stops the converter and forces bypass.\n"
+    s.gnd(("U14", "4"), ("C44", "2"))
+    s.p("C45", 262, 134)
+    s.w((256, 129), (262, 129), ("C45", "1"))
+    s.gnd(("C45", "2"))
+    s.text("Trips at 5.32 V: stops the converter and forces bypass.\n"
            "R93 and D26 keep it off until 5 V has fallen to about 2.4 V.\n"
            "Supplied through D27 before 5 V rises. If CMP_VCC is lost, D28 keeps it alive and the lost VREF trips it.\n"
            "It cannot stop a shorted switch inside U1.", 214, 195)
@@ -809,8 +815,11 @@ def page_safety():
     s.w((240, 48), ("R60", "1"))
     s.l("HWOK_RB", ("R60", "2"), "r", 3)
     s.p("U11", 266, 74, unit=4, ref_at=(-2, -5, "left"), val_at=(-2, 5, "left"))
-    s.w((236, 48), (236, 76), ("U11", "13"))
-    s.w((236, 72), ("U11", "12"))
+    s.p("R100", 246, 76, 90)
+    s.w((236, 48), (236, 76), ("R100", "1"))
+    s.w(("R100", "2"), ("U11", "13"))
+    s.w((253, 76), (253, 72), ("U11", "12"))
+    s.l("HWOK_L", (253, 72), "u")
     s.p("LED4", 284, 81, 90)
     s.p("R65", 284, 91)
     s.w(("U11", "11"), (284, 74), ("LED4", "2"))
@@ -820,14 +829,17 @@ def page_safety():
     s.gnd(("R65", "2"))
 
     s.box(11, 110, 210, 222, "Gating: the Pico only asks, the hardware decides")
-    for unit, a, b, o, y, req, out, rpd, tp in ((1, "1", "2", "3", 134, "BGE_REQ", "BGE", "R61", "TP16"),
+    for unit, a, b, o, y, req, out, rpd, tp in ((1, "2", "1", "3", 134, "BGE_REQ", "BGE", "R61", "TP16"),
                                                 (2, "4", "5", "6", 164, "RELAY_REQ_1", "RELAY_1", "R62", "TP17"),
                                                 (3, "9", "10", "8", 194, "RELAY_REQ_2", "RELAY_2", "R63", "TP18")):
         s.p("U11", 92, y, unit=unit, ref_at=(-2, -5, "left"), val_at=(-2, 5, "left"))
         rs, gate = {"R61": ("R95", "BGE_RQ"), "R62": ("R96", "RELAY_RQ_1"), "R63": ("R97", "RELAY_RQ_2")}[rpd]
         s.p(rs, 36, y - 2, 90)
         s.l(req, (rs, "1"), "l", 1)
-        s.w((rs, "2"), ("U11", a))
+        if unit == 1:  # the request goes to pin 2, HWOK to pin 1, away from the output
+            s.w((rs, "2"), (66, y - 2), (66, y + 2), ("U11", a))
+        else:
+            s.w((rs, "2"), ("U11", a))
         if unit == 1:
             s.l(gate, (56, y - 2))
         else:
@@ -838,8 +850,8 @@ def page_safety():
         s.w(("U11", o), (164, y))
         s.l(out, (164, y))
         s.p(tp, 108, y, ref_at=(0, -5, None))
-    s.w(("U11", "2"), (76, 136))
-    s.l("HWOK", (76, 136), "l")
+    s.w(("U11", "1"), (76, 132))
+    s.l("HWOK", (76, 132), "l")
     s.w((118, 134), (118, 150), (72, 150), (72, 196), ("U11", "10"))
     s.w((72, 166), ("U11", "5"))
     for led, r, y in (("LED5", "R66", 164), ("LED6", "R67", 194)):
@@ -858,8 +870,9 @@ def page_safety():
     s.p("C34", 264, 128)
     s.w((264, 122), ("C34", "1"))
     s.gnd(("C34", "2"), ("U11", "7"))
-    s.p("TP19", 290, 132, ref_at=(0, -5, None))
-    s.gnd(("TP19", "1"))
+    for t, x in (("TP19", 280), ("TP20", 294), ("TP21", 308)):
+        s.p(t, x, 132, ref_at=(0, -5, None))
+        s.gnd((t, "1"))
     s.box(216, 164, 319, 198, "Read-back of the upper coil switches (Q4, Q5)")
     s.p("R86", 246, 176, 90)
     s.p("R87", 258, 184)
@@ -959,6 +972,8 @@ def root_page():
         s.text(notes[pg.key], x + 2, y + 18, 1.27)
     for i in range(1, 5):
         s.p(f"H{i}", 78 + 12 * i, 134, ref_at=(0, -5, None), val_at=(0, 4, None))
+    for i in range(1, 4):
+        s.p(f"FID{i}", 78 + 12 * i, 148, ref_at=(0, -5, None), val_at=(0, 4, None))
     s.text("Mounting holes", 86, 126, 1.6, True)
     return s, extra
 

@@ -27,7 +27,10 @@ HW = Path(__file__).resolve().parent.parent / "hardware"
 PCB = HW / "v1.2.kicad_pcb"
 OUT = HW / "fab"
 
-ROTATION = [  # (footprint regex, degrees added to KiCad's rotation)
+ROTATION = [  # (footprint regex, degrees added to KiCad's rotation), the first match counts
+    # 74LVC1G38 (C2867613): the assembler's footprint has pin 1 top left, unlike its other SOT-23 parts. With 180 both chips
+    # would have been soldered the wrong way round, across the 3.3 V supply (found 2026-12-23)
+    (r"^SOT-23-5", 0),
     # SOT-23 (also SOT-23-6): with -90 JLCPCB's 3D preview shows every SOT-23 model turned 90 degrees against its
     # pads (pin-1 dot bottom-left, single lead up). 180 puts pin 1 top-left as in KiCad
     # and matches the common JLCPCB rotation database. Verify again in the preview.
