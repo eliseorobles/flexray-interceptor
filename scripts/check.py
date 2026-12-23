@@ -357,6 +357,7 @@ def check_rules():
             fail(f"fixed termination across {h}/{l}")
     if len(failures) == before:
         ok("no fixed termination on pass-through CAN")
+    check_can_link()
     # USB alone must not power 5 V: nothing connects VBUS of the Pico
     if pin("U2", 40).startswith("NC_") and pin("D6", 1) == "VSYS" and pin("D6", 2) == "5V":
         ok("Pico VBUS unused; 5 V feeds VSYS through D6 only")
@@ -623,6 +624,40 @@ def check_cable():
         ok("cable.json agrees with circuit.py")
 
 
+CAN_NETS = {  # exact lists, as SAFETY_NETS: our own CAN link to the comma (draft 6, REQ-29)
+    "CAN_TXD": "U2.1 U15.1 R101.1", "CAN_RXD": "U2.2 U15.4",
+    "CCAN_H": "U15.7 R102.1 JP4.1", "CCAN_L": "U15.6 R102.2 JP3.1",
+    "CAN1_H": "J5.A11 JP4.2", "CAN1_L": "J5.A10 JP3.2", "AUX_H": "J3.4 JP4.3", "AUX_L": "J3.1 JP3.3",
+    "KCAN_H": "J2.4 J5.A2", "KCAN_L": "J2.3 J5.A3",
+}
+
+
+def check_can_link():
+    """The CAN link to the comma: right contacts, silent without firmware, never on a bus of the car.
+    comma's sheet (hardware/harness/OBD-C.sch.pdf): CAN1 = A11/A10, CAN2 = B2/B3, CAN3 = B11/B10. The panda's bus 1 is on CAN1,
+    or on CAN3 when the software sets obd_can_routing (off by default; those contacts are not reachable, see circuit.py). CAN2 is forwarded to CAN0 = K-CAN by the panda, so nothing of ours may be there."""
+    before = len(failures)
+    for net, want in CAN_NETS.items():
+        got = {".".join(m) for m in NETS.get(net, []) if m[0][0] != "#"}
+        if got != set(want.split()):
+            fail(f"{net}: {sorted(got)}, expected {want}")
+    u = P.get("U15", {"pins": {}, "value": ""})
+    if [u["pins"].get(str(i)) for i in range(1, 9)] != ["CAN_TXD", "GND", "5V", "CAN_RXD", "3V3", "CCAN_L", "CCAN_H", "GND"] or "V" not in u["value"][8:]:
+        fail("U15: pins or type (needs the V type, with VIO for 3.3 V logic)")
+    for n in ("B2", "B3"):
+        if not pin("J5", n).startswith("NC_"):
+            fail(f"J5 {n} (CAN2) is connected: the comma forwards that bus to the car's K-CAN")
+    if [r["value"] for r in resistors_between("CAN_TXD", "3V3")] != ["4.7k"]:
+        fail("CAN_TXD needs its 4.7k pull-up: without it an empty Pico could hold the bus")
+    if [r["value"] for r in resistors_between("CCAN_H", "CCAN_L")] != ["120 0.25W"]:
+        fail("the CAN link needs one 120 ohm termination")
+    for rail in ("5V", "3V3"):
+        if not any(q["block"] == "Connectors" and q["symbol"] == "Device:C" and set(q["pins"].values()) == {rail, "GND"} for q in circuit.PARTS):
+            fail(f"U15: no capacitor from {rail} to ground")
+    if len(failures) == before:
+        ok("CAN link to the comma: on CAN1, not on CAN2; TXD pulled up; terminated; J3's AUX pins separate")
+
+
 def check_firmware_pins():
     main_c = FIRMWARE / "src/main.c"
     if not main_c.exists():
@@ -662,8 +697,8 @@ def check_firmware_pins():
 SILK = {
     "F": {"J1 LINK1": ("J1", "CAR1_P MOD1_P"), "J3 LINK2+AUX": ("J3", "CAR2_P MOD2_P AUX_H"), "J2 12V A": ("J2", "VIN_A_RAW"),
           "J6 12V B+IGN": ("J6", "VIN_B_RAW IGN_IN"), "LISTEN ONLY": ("JP2", "RAIL_OK GND"), "CAP ON =": ("JP2", "RAIL_OK GND"),
-          "JP1 KEEP": ("JP1", "WDO RUN"), "CLOSED": ("JP1", "WDO RUN"), "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2-d5  2026-12": None, "S/N:": None,
-          "RESEARCH ONLY - NOT ASIL": None},
+          "JP1 KEEP": ("JP1", "WDO RUN"), "CLOSED": ("JP1", "WDO RUN"), "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2-d6  2026-12": None, "S/N:": None,
+          "RESEARCH ONLY - NOT ASIL": None, "COMMA CAN": ("JP3 JP4", "CCAN_H CCAN_L"), "J3 AUX": ("JP3 JP4", "AUX_H AUX_L")},
     "B": {"J1 LINK 1": ("J1", "CAR1_P MOD1_P"), "J3 LINK 2 + AUX": ("J3", "CAR2_P MOD2_P AUX_H"),
           "J2 POWER A + K-CAN": ("J2", "VIN_A_RAW KCAN_H"), "J6 POWER B + IGN": ("J6", "VIN_B_RAW IGN_IN"),
           **{t: ("J1", n) for t, n in (("MOD1", "MOD1_P MOD1_M"), ("CAR1", "CAR1_P CAR1_M"), ("LINK1 P", "MOD1_P CAR1_P"), ("LINK1 M", "MOD1_M CAR1_M"))},
@@ -727,7 +762,7 @@ texts = [[d.GetText(), 'F' if d.GetLayer() == pcbnew.F_SilkS else 'B', d.GetPosi
          for d in b.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT) and d.GetLayer() in (pcbnew.F_SilkS, pcbnew.B_SilkS)]
 near = {}
 for f in b.GetFootprints():
-    if f.GetReference() in ('J1', 'J2', 'J3', 'J5', 'J6', 'J7', 'JP1', 'JP2'):
+    if f.GetReference() in ('J1', 'J2', 'J3', 'J5', 'J6', 'JP1', 'JP2', 'JP3', 'JP4'):
         ps = [p.GetPosition() for p in f.Pads() if p.GetNumber()]
         near[f.GetReference()] = [sum(p.x for p in ps) / len(ps), sum(p.y for p in ps) / len(ps)]
 print(json.dumps([plane / (e.GetWidth() * e.GetHeight()), texts, near]))
@@ -745,8 +780,8 @@ print(json.dumps([plane / (e.GetWidth() * e.GetHeight()), texts, near]))
         rule = SILK[side].get(t)
         if rule:
             closest = min(near, key=lambda q: (near[q][0] - x) ** 2 + (near[q][1] - y) ** 2)
-            nets = set(P[rule[0]]["pins"].values())
-            if closest != rule[0] or not set(rule[1].split()) <= nets:
+            nets = {n for q in rule[0].split() for n in P[q]["pins"].values()}
+            if closest not in rule[0].split() or not set(rule[1].split()) <= nets:
                 fail(f"PCB: the text '{t}' stands next to {closest}, belongs to {rule[0]} with {rule[1]}")
     if len(failures) == before:
         ok(f"PCB: solid ground plane on In1 ({share:.0%}), {len(texts)} printed texts stand at the right connectors")

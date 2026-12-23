@@ -29,6 +29,11 @@
    "date": "2026-12-23",
    "reason": "F3 2 A",
    "changes": 1
+  },
+  {
+   "date": "2026-12-23",
+   "reason": "draft 6: CAN link to the comma on J5, UART header removed, J3 AUX behind JP3 and JP4",
+   "changes": 12
   }
  ],
  "parts": {
@@ -375,8 +380,8 @@
    "Module:RaspberryPi_Pico_Common_THT",
    "",
    {
-    "1": "UART_TX",
-    "2": "UART_RX",
+    "1": "CAN_TXD",
+    "2": "CAN_RXD",
     "3": "GND",
     "4": "BGE_REQ",
     "5": "STBN",
@@ -445,17 +450,6 @@
    {
     "1": "LED2_K",
     "2": "GND"
-   }
-  ],
-  "J7": [
-   "UART",
-   "Connector_Generic:Conn_01x03",
-   "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
-   "C49257",
-   {
-    "1": "GND",
-    "2": "UART_TX",
-    "3": "UART_RX"
    }
   ],
   "C13": [
@@ -1989,8 +1983,8 @@
     "B9": "NC_J5_B9",
     "A2": "KCAN_H",
     "A3": "KCAN_L",
-    "A11": "AUX_H",
-    "A10": "AUX_L",
+    "A11": "CAN1_H",
+    "A10": "CAN1_L",
     "B2": "NC_J5_B2",
     "B3": "NC_J5_B3",
     "B11": "NC_J5_B11",
@@ -2115,6 +2109,94 @@
     "1": "GND",
     "2": "3V3",
     "3": "IGN_SENSE"
+   }
+  ],
+  "U15": [
+   "TCAN1042VDRQ1",
+   "Interface_CAN_LIN:TJA1051T-3",
+   "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+   "C485806",
+   {
+    "1": "CAN_TXD",
+    "2": "GND",
+    "3": "5V",
+    "4": "CAN_RXD",
+    "5": "3V3",
+    "6": "CCAN_L",
+    "7": "CCAN_H",
+    "8": "GND"
+   }
+  ],
+  "C62": [
+   "100nF 50V",
+   "Device:C",
+   "Capacitor_SMD:C_0603_1608Metric",
+   "C14663",
+   {
+    "1": "5V",
+    "2": "GND"
+   }
+  ],
+  "C63": [
+   "100nF 50V",
+   "Device:C",
+   "Capacitor_SMD:C_0603_1608Metric",
+   "C14663",
+   {
+    "1": "3V3",
+    "2": "GND"
+   }
+  ],
+  "C64": [
+   "4.7uF",
+   "Device:C",
+   "Capacitor_SMD:C_0603_1608Metric",
+   "C19666",
+   {
+    "1": "5V",
+    "2": "GND"
+   }
+  ],
+  "R101": [
+   "4.7k",
+   "Device:R",
+   "Resistor_SMD:R_0603_1608Metric",
+   "C23162",
+   {
+    "1": "CAN_TXD",
+    "2": "3V3"
+   }
+  ],
+  "R102": [
+   "120 0.25W",
+   "Device:R",
+   "Resistor_SMD:R_1206_3216Metric",
+   "C17909",
+   {
+    "1": "CCAN_H",
+    "2": "CCAN_L"
+   }
+  ],
+  "JP3": [
+   "CAN1: comma link",
+   "Jumper:SolderJumper_3_Bridged12",
+   "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm",
+   "",
+   {
+    "1": "CCAN_L",
+    "2": "CAN1_L",
+    "3": "AUX_L"
+   }
+  ],
+  "JP4": [
+   "CAN1: comma link",
+   "Jumper:SolderJumper_3_Bridged12",
+   "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm",
+   "",
+   {
+    "1": "CCAN_H",
+    "2": "CAN1_H",
+    "3": "AUX_H"
    }
   ],
   "TP30": [
@@ -2346,7 +2428,6 @@
    "J2",
    "J3",
    "J6",
-   "J7",
    "JP2"
   ],
   "shift": {

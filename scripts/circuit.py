@@ -91,7 +91,7 @@ R("R6", "2.2k", "LED3_K", "GND")
 # ---------------------------------------------------------------- 3. Pico 2 W
 block("Pico")
 part("U2", "MCU_Module:RaspberryPi_Pico", "Pico 2 W (socketed)", "Module:RaspberryPi_Pico_Common_THT", {
-    1: "UART_TX", 2: "UART_RX", 3: "GND", 4: "BGE_REQ", 5: "STBN", 6: "FR2_TXD", 7: "FR2_TXEN",
+    1: "CAN_TXD", 2: "CAN_RXD", 3: "GND", 4: "BGE_REQ", 5: "STBN", 6: "FR2_TXD", 7: "FR2_TXEN",
     8: "GND", 9: "FR2_RXD", 10: "WD_SET1_RB", 11: "FR3_RXD", 12: "FR3_TXEN", 13: "GND", 14: "FR3_TXD",
     15: "A_OK", 16: "B_OK", 17: "HWOK_RB", 18: "GND", 19: "IGN_SENSE", 20: "WDI", 21: "FR4_TXD",
     22: "RELAY_REQ_1", 23: "GND", 24: "RELAY_REQ_2", 25: "COIL_SENSE", 26: "LED2_A", 27: "FR4_RXD",
@@ -102,8 +102,6 @@ part("D6", "Device:D_Schottky", "B5819W", "Diode_SMD:D_SOD-123", {1: "VSYS", 2: 
      "5 V to VSYS, as v1 (USB and board can both feed the Pico)")
 part("LED2", "Device:LED", "LED2 GP20", LED0603, {1: "LED2_K", 2: "LED2_A"})
 R("R8", "1k", "LED2_K", "GND")
-part("J7", "Connector_Generic:Conn_01x03", "UART", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
-     {1: "GND", 2: "UART_TX", 3: "UART_RX"})
 C("C13", "10uF", "3V3", "GND", fp=C0805)
 
 # ---------------------------------------------------------------- 4. FlexRay transceivers
@@ -278,10 +276,10 @@ part("J3", "Connector_Generic:Conn_02x03_Top_Bottom", "Micro-Fit 2x3 LINK2+AUX",
 part("J5", "custom:USB_C_24", "OBD-C (NOT USB)", "Connector_USB:USB_C_Receptacle_Molex_105450-0101", {
     "A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "S1": "GND",
     "A4": "COMMA_12V", "A9": "COMMA_12V", "B4": "NC_J5_B4", "B9": "NC_J5_B9",
-    "A2": "KCAN_H", "A3": "KCAN_L", "A11": "AUX_H", "A10": "AUX_L",
+    "A2": "KCAN_H", "A3": "KCAN_L", "A11": "CAN1_H", "A10": "CAN1_L",
     "B2": "NC_J5_B2", "B3": "NC_J5_B3", "B11": "NC_J5_B11", "B10": "NC_J5_B10",
     "A5": "NC_J5_CC1", "B5": "NC_J5_CC2", "A6": "NC_J5_A6", "A7": "NC_J5_A7", "B6": "NC_J5_B6", "B7": "NC_J5_B7",
-    "A8": "SBU1", "B8": "SBU2"}, "C134092", "CAN0 = K-CAN on A2/A3, CAN1 = AUX on A11/A10, as v1. VBUS only on A4/A9: a plug ties all its VBUS pins, so two contacts carry it in either orientation (about 2.5 A); B4/B9 open so SBU2 (B8) can escape between the pad rows.")
+    "A8": "SBU1", "B8": "SBU2"}, "C134092", "CAN0 = K-CAN on A2/A3. CAN1 (A11/A10) = our own CAN link to the comma. B2/B3 (CAN2) stay open on purpose: the comma may forward CAN2 to CAN0, a bus of the car. B11/B10 (CAN3, OBD) cannot be reached without tracks in the keep-out area under the shell. VBUS only on A4/A9: a plug ties all its VBUS pins, so two contacts carry it in either orientation (about 2.5 A); B4/B9 open so SBU2 (B8) can escape between the pad rows.")
 part("D23", "Device:D_Zener", "SMBJ24A", "Diode_SMD:D_SMB", {1: "COMMA_12V", 2: "GND"}, "",
      "clamp for the comma behind F3: D1/D3 let 35 V through, and the comma's input limit is not known")
 part("F3", "Device:Fuse", "2A slow-blow 63V 1206", "Fuse:Fuse_1206_3216Metric", {1: "12V_SYS", 2: "COMMA_12V"},
@@ -295,6 +293,20 @@ R("R83", "1k", "Q3_C", "SBU2", note="ignition on = SBU2 low, as v1")
 R("R84", "10k", "IGN", "IGN_SENSE", note="9 V in = 2.7 V, above the RP2350 input-high level")
 R("R85", "4.7k", "IGN_SENSE", "GND", note="RP2350 erratum E9: pull-down below 8.2k with ignition off")
 part("D21", "Diode:BAT54S", "BAT54S", SOT23, {1: "GND", 2: "3V3", 3: "IGN_SENSE"}, "", "clamp to 0..3.3 V")
+# CAN link to the comma (draft 6): classic CAN, the controller is software in the Pico (can2040). Panda bus 1 is on CAN1
+# (A11/A10) as long as the software leaves obd_can_routing off, which is the default.
+part("U15", "Interface_CAN_LIN:TJA1051T-3", "TCAN1042VDRQ1", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+     {1: "CAN_TXD", 2: "GND", 3: "5V", 4: "CAN_RXD", 5: "3V3", 6: "CCAN_L", 7: "CCAN_H", 8: "GND"}, "",
+     "symbol of the TJA1051T/3, same pins; pin 8 is STB, low = normal mode. Passive without 5 V or 3.3 V; stops by itself when TXD hangs low (1.2-3.8 ms)")
+C("C62", "100nF 50V", "5V", "GND", note="at U15 pin 3")
+C("C63", "100nF 50V", "3V3", "GND", note="at U15 pin 5")
+C("C64", "4.7uF", "5V", "GND", note="bulk for U15: up to 70 mA in steps")
+R("R101", "4.7k", "CAN_TXD", "3V3", note="TXD high = silent while the Pico is empty, in reset or in its boot loader")
+R("R102", "120 0.25W", "CCAN_H", "CCAN_L", fp="Resistor_SMD:R_1206_3216Metric", note="bus termination at our end; not on a bus of the car")
+for _j, _w in (("JP3", "L"), ("JP4", "H")):
+    part(_j, "Jumper:SolderJumper_3_Bridged12", "CAN1: comma link", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm",
+         {1: f"CCAN_{_w}", 2: f"CAN1_{_w}", 3: f"AUX_{_w}"}, "",
+         "closed 1-2 in copper: J3's AUX pins are not connected. For a second car CAN bus: cut 1-2 and solder 2-3 on both jumpers")
 for i, net in enumerate(("CAR1_P", "CAR1_M", "MOD1_P", "MOD1_M", "CAR2_P", "CAR2_M", "MOD2_P", "MOD2_M")):
     TPt(f"TP{30 + i}", net)
 
@@ -357,7 +369,7 @@ LCSC = {
     ("TJA1082TT", "TSSOP-14_4.4x5mm_P0.65mm"): "C2674434",
     ("TPS3430WDRCR", "VSON-10-1EP_3x3mm_P0.5mm_EP1.65x2.4mm"): "C2870545",
     ("OBD-C (NOT USB)", "USB_C_Receptacle_Molex_105450-0101"): "C134092",
-    ("UART", "PinHeader_1x03_P2.54mm_Vertical"): "C49257",
+    ("TCAN1042VDRQ1", "SOIC-8_3.9x4.9mm_P1.27mm"): "C485806", ("120 0.25W", "R_1206_3216Metric"): "C17909",
 }
 for _p in PARTS:
     _p["value"] = RENAME.get(_p["value"], _p["value"])

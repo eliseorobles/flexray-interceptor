@@ -20,7 +20,7 @@ HW = pathlib.Path(__file__).resolve().parent.parent / "hardware"
 PROJECT = "v1.2"
 G = 1.27
 GRID = 2.54
-DATE = "2026-12-22"
+DATE = "2026-12-23"
 
 # ------------------------------------------------------------------ custom symbols
 # name: dict(left, right, top, bottom, half width in grid steps). left/right: list of (number, name, type) or None
@@ -452,7 +452,7 @@ def page_power():
 def page_pico():
     s = page("pico", "Raspberry Pi Pico 2 W")
     s.p("U2", 150, 115, ref_at=(-16, -28, "left"), val_at=(9, -28, "left"))
-    left = {"4": "BGE_REQ", "5": "STBN", "6": "FR2_TXD", "7": "FR2_TXEN", "9": "FR2_RXD", "10": "WD_SET1_RB",
+    left = {"1": "CAN_TXD", "2": "CAN_RXD", "4": "BGE_REQ", "5": "STBN", "6": "FR2_TXD", "7": "FR2_TXEN", "9": "FR2_RXD", "10": "WD_SET1_RB",
             "11": "FR3_RXD", "12": "FR3_TXEN", "14": "FR3_TXD", "15": "A_OK", "16": "B_OK", "17": "HWOK_RB",
             "19": "IGN_SENSE", "20": "WDI", "30": "RUN"}
     for num, net in left.items():
@@ -460,13 +460,6 @@ def page_pico():
     for num, net in {"21": "FR4_TXD", "22": "RELAY_REQ_1", "24": "RELAY_REQ_2", "27": "FR4_RXD", "29": "FR4_TXEN",
                      "31": "FR1_RXD", "32": "FR1_TXEN", "34": "FR1_TXD"}.items():
         s.l(net, ("U2", num), "r", 4)
-    s.p("J7", 92, 103, mirror=True, ref_at=(0, -5, None), val_at=(0, 5, None))
-    s.w(("J7", "2"), ("U2", "1"))
-    s.w(("J7", "3"), ("U2", "2"))
-    s.l("UART_TX", (102, 103))
-    s.l("UART_RX", (102, 105))
-    s.w(("J7", "1"), (98, 101), (98, 95), (104, 95))
-    s.gnd((104, 95))
     # supplies
     s.p("D6", 130, 78, 180)
     s.w(("U2", "39"), "v", ("D6", "1"))
@@ -888,7 +881,7 @@ def page_comma():
     s = page("comma", "Comma connector and ignition")
     s.box(11, 12, 319, 112, "OBD-C connector to the comma device. It carries 12 V and is NOT a USB port")
     s.p("J5", 193, 60, ref_at=(-13, -15.5, "left"), val_at=(-7, -15.5, "left"))
-    for num, net in (("A2", "KCAN_H"), ("A3", "KCAN_L"), ("A11", "AUX_H"), ("A10", "AUX_L")):
+    for num, net in (("A2", "KCAN_H"), ("A3", "KCAN_L"), ("A11", "CAN1_H"), ("A10", "CAN1_L")):
         s.l(net, ("J5", num), "l", 4)
     s.p("F3", 122, 60, 90)
     s.w((108, 60), ("F3", "1"))
@@ -910,9 +903,9 @@ def page_comma():
     for a, b in zip(xs, xs[1:]):
         s.w((a, y), (b, y))
     s.gnd((190, y))
-    s.text("CAN 0 of the comma = K-CAN (A2/A3), CAN 1 = AUX pair of J3 (A11/A10). F3 is the fuse of the comma cable, D23 clamps surges for the comma.\n"
+    s.text("CAN 0 of the comma = K-CAN (A2/A3). CAN 1 (A11/A10) = our link, below. CAN 2 stays open: the comma may forward it to K-CAN. F3 is the fuse of the comma cable, D23 clamps surges for the comma.\n"
            "VBUS uses A4 and A9 only: a plug joins its VBUS pins, so this works in both directions. B4/B9 are open.", 13, 110)
-    s.box(11, 118, 319, 196, "Ignition: switched 12 V from the car, to the Pico and to the comma")
+    s.box(11, 118, 245, 196, "Ignition: switched 12 V from the car, to the Pico and to the comma")
     s.p("D20", 48, 150, 180)
     s.l("IGN_IN", ("D20", "2"), "l", 3)
     s.p("R81", 118, 150, 90)
@@ -939,6 +932,40 @@ def page_comma():
     s.w(("R83", "2"), (152, 126), (240, 126), (240, 48), ("J5", "B8"))
     s.l("SBU2", (212, 48))
     s.text("Ignition on: Q3 pulls SBU2 low, which the comma reads as ignition. R84/R85 divide 9-16 V to 2.7-4.9 V; D21 clamps it to 3.3 V.", 13, 194)
+    s.box(248, 118, 319, 196, "CAN link to the comma (panda bus 1)")
+    s.p("U15", 280, 147, ref_at=(2, -7.5, "left"), val_at=(1, 7, "left"))
+    s.l("CAN_TXD", ("U15", "1"), "l", 6)
+    s.l("CAN_RXD", ("U15", "4"), "l", 3)
+    s.p("R101", 267, 138, 180)
+    s.w(("R101", "1"), (267, s.pins[("U15", "1")][1]))
+    s.pw("3V3", ("R101", "2"))
+    s.pw("3V3", ("U15", "5"), 3, "l")
+    s.w(("U15", "8"), (268, s.pins[("U15", "8")][1]), (268, 156), (280, 156))
+    s.w(("U15", "2"), (280, 156))
+    s.gnd((280, 156))
+    top = s.pins[("U15", "3")][1] - 7
+    s.w(("U15", "3"), (280, top), (307, top))
+    s.pw("5V", (280, top))
+    for ref, cx in (("C62", 290), ("C64", 307)):
+        s.p(ref, cx, top + 4)
+        s.w((cx, top), (ref, "1"))
+        s.gnd((ref, "2"))
+    s.p("C63", 256, 161)
+    s.pw("3V3", ("C63", "1"))
+    s.gnd((("C63", "2")))
+    s.p("R102", 303, 151)
+    hy, ly = s.pins[("U15", "7")][1], s.pins[("U15", "6")][1]
+    s.w(("U15", "7"), (298, hy), (298, 147), (303, 147), ("R102", "1"))
+    s.w(("U15", "6"), (298, ly), (298, 155), (303, 155), ("R102", "2"))
+    s.l("CCAN_H", (303, 147), "r", 3)
+    s.l("CCAN_L", (303, 155), "r", 3)
+    for ref, y, k in (("JP4", 169, "H"), ("JP3", 181, "L")):
+        s.p(ref, 284, y, ref_at=(-3, -3, "right"), val_at=(3, -3, "left"))
+        s.l(f"CCAN_{k}", (ref, "1"), "l", 3)
+        s.l(f"AUX_{k}", (ref, "3"), "r", 3)
+        s.w((ref, "2"), (284, y + 5), (281, y + 5))
+        s.l(f"CAN1_{k}", (281, y + 5), "l")
+    s.text("JP3, JP4 are closed 1-2 in copper: J3's AUX pins lead nowhere.\nSecond car CAN bus: cut 1-2, solder 2-3, on both.", 250, 194)
 
 
 def root_page():
@@ -954,8 +981,8 @@ def root_page():
         "safety": "HWOK, then the gates for BGE and the relays",
         "pico": "Firmware: receives, changes and sends frames",
         "link1": "J1: first link. Channels FR1, FR2",
-        "link2": "J3: second link and AUX CAN. Channels FR3, FR4",
-        "comma": "J5: K-CAN, AUX CAN, 12 V, ignition"}
+        "link2": "J3: second link and AUX CAN (to JP3, JP4). Channels FR3, FR4",
+        "comma": "J5: K-CAN, CAN link, 12 V, ignition"}
     extra = []
     for i, pg in enumerate(PAGES):
         x, y = boxes[pg.key]

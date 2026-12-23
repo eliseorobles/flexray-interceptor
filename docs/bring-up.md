@@ -12,11 +12,12 @@ You need a multimeter and a bench supply with an adjustable current limit. A two
 
 - [ ] Compare the board with the renders of the [top](images/board_top.png) and the [bottom](images/board_bottom.png). The renders show parts at D13 and D14, but both places must be empty. Look for solder bridges at J5, U7 and the transceivers.
 - [ ] No short from `12V_SYS` (TP10), `5V` (TP11) or `3V3` (TP12) to ground (TP19). For a scope probe on the bus, TP20 and TP21 are ground pads close to the FlexRay test points.
-- [ ] J2 pins 3 and 4, and J3 pins 1 and 4, are open to all of those. The CAN pads of J5 sit 0.2 mm from its 12 V and ground pads. Pad A8 (SBU1) of J5 also sits next to 12 V: it must read about 330 ohm to ground and be open to 12 V.
+- [ ] J2 pins 3 and 4, and J3 pins 1 and 4, are open to all of those. Both ends of R102 (the CAN link to the comma) read above 3 kohm to all of those: U15 gives a finite reading, a solder bridge reads near 0. The CAN pads of J5 sit 0.2 mm from its 12 V and ground pads. Pad A8 (SBU1) of J5 also sits next to 12 V: it must read about 330 ohm to ground and be open to 12 V.
 - [ ] J1 pins 1 to 4, and J3 pins 2, 3, 5 and 6, have no short to any of those. A high but finite reading is normal. A solder bridge at a transceiver would load the car's bus even in bypass.
 - [ ] J1: pins 1 to 3 and 2 to 4 are connected. Pins 1 to 2 and 3 to 4 are not shorted.
 - [ ] J3: pins 2 to 5 and 3 to 6 are connected. Pins 2 to 3 and 5 to 6 are not shorted.
 - [ ] Resistors that only matter when something else fails, measured in the empty Pico sockets: pins 4, 22 and 24 to ground 5.7 kohm, pin 17 to ground 3.4 kohm (4.2 or 6 means that one of R94, R98, R99 is missing), pin 25 to ground 4.7 kohm, pin 19 to ground about 4.1 kohm, pins 7, 12, 29 and 32 to pin 36 10 kohm.
+- [ ] With a USB-C breakout board in J5: R102 pin 1 to A11 and pin 2 to A10 below 2 ohm. After that, J3 pin 4 to A11 and pin 1 to A10 open.
 - [ ] All four shell tabs of J5 are soldered. They get no solder paste.
 - [ ] Both ends of every small part are soldered (magnifier).
 - [ ] The moulded pin numbers of the plugs match the [pinout](cable.md).

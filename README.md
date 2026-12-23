@@ -9,7 +9,7 @@ A Raspberry Pi Pico 2 board that sits between two FlexRay nodes in a car, reads 
 > [!WARNING]
 > **Status: designed, not built, not tested.** No prototype has been made, and nothing here has been measured on hardware. The board is meant for research on a bench. It is not a safety product, it is not ASIL rated, and it must not be used to steer a car on public roads.
 
-**Reviewers wanted.** The current version is draft 5 (tag `v1.2-draft5`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
+**Reviewers wanted.** The current version is draft 6 (tag `v1.2-draft6`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
 
 ## The problem
 
@@ -49,7 +49,7 @@ Without power, the relay contacts join the two sides directly, and the board add
 
 ## Which cars?
 
-The board is not tied to one brand. It has two generic FlexRay links, two CAN pass-throughs and an ignition input, so it could fit many cars that use FlexRay. What differs from car to car is outside the board: the connectors, the wires to cut, the frame IDs and the firmware settings.
+The board is not tied to one brand. It has two generic FlexRay links, a CAN pass-through, a second one behind solder jumpers, and an ignition input, so it could fit many cars that use FlexRay. What differs from car to car is outside the board: the connectors, the wires to cut, the frame IDs and the firmware settings.
 
 **It has not been tested in any car.** The documentation includes [one example cable](docs/cable.md#example-bmw-g05-with-sas-module), for a BMW G05.
 
@@ -61,8 +61,8 @@ The board is not tied to one brand. It has two generic FlexRay links, two CAN pa
 | Fail-safe | Normally closed relay per link, 100 ohm termination only while split, two switches per coil on opposite sides |
 | Supervision | TPS3430 window watchdog, four voltage comparators, 5 V over-voltage cut-off, hardware gating independent of the firmware |
 | Power | Two separate fused 12 V inputs with surge and reverse polarity protection, synchronous 5 V converter |
-| Other buses | Two CAN buses, 12 V and ignition passed to a [comma](https://comma.ai) device on an OBD-C connector |
-| Board | 100 x 100 mm, 4 layers, 178 placed parts, BOM and placement files for JLCPCB |
+| Comma device | USB from the Pico, or a classic CAN link on the OBD-C connector (meant for comma 3, 3X and four; the CAN software is not written yet). One car CAN bus, 12 V and ignition are passed on to the [comma](https://comma.ai) device |
+| Board | 100 x 100 mm, 4 layers, 183 placed parts, BOM and placement files for JLCPCB |
 
 ## The board is code
 

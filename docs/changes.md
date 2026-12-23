@@ -4,7 +4,8 @@ From draft 4 on, the version is printed on the board ("v1.2-d4"). Older ones all
 
 | Tag | State |
 | --- | --- |
-| [`v1.2-draft5`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft5) | The current design, December 2026. Two bench boards come next. If they measure as calculated, this becomes the final v1.2. |
+| [`v1.2-draft6`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft6) | The current design, December 2026. Two bench boards come next. If they measure as calculated, this becomes the final v1.2. |
+| [`v1.2-draft5`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft5) | The same board without the CAN link: it reaches a comma device over USB only. |
 | [`v1.2-draft4`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft4) | Same copper. R33 and D22 are overloaded in a load dump. |
 | [`v1.2-draft2`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft2) | **Do not order it:** U12 and U13 are turned the wrong way in its placement file, and two vias collide with the shield slots of J5. |
 | [`v1.2-draft1`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft1) | The first published version. **Do not build it:** one shorted coil wire can hold a link split. |
@@ -25,7 +26,17 @@ Open the [schematic](../hardware/v1.2_schematic.pdf) and `hardware/v1.2.kicad_pc
 
 Please [open an issue](https://github.com/erfanatg/flexray-interceptor/issues/new?template=design_review.md) for each finding. A reference (part, net, page or coordinates) and the evidence help most: a datasheet page, a calculation or a measurement.
 
-Known and accepted for this version, so no need to report: no ESD parts on the CAN lines (they only pass through), no common-mode chokes, the inductor saturating below the converter's current limit.
+Known and accepted for this version, so no need to report: no extra ESD parts on the CAN lines (they only pass through, or end at a transceiver with its own protection), no common-mode chokes, the inductor saturating below the converter's current limit.
+
+## Draft 6, compared with draft 5
+
+| Problem in draft 5 | Now | Checked by |
+| --- | --- | --- |
+| A comma device could only be reached over USB, and openpilot has dropped USB pandas | Added a classic CAN link: U15 (TCAN1042) on GPIO 0 and 1 to CAN1 of J5, R102 as termination, R101 so that it stays silent without firmware. USB is unchanged | New rule in `check.py`. **Not tested with a comma device, and the CAN software is not written** |
+| | The UART header J7 is gone, its two pins drive U15 | |
+| J3's AUX pair went straight to CAN1 of J5 | It ends at JP3 and JP4, so that the link cannot reach a bus of the car. To get the old function back, cut 1-2 first and then solder 2-3, on **both**. With 1-2 left closed our link would sit on a bus of the car | Same rule |
+
+FlexRay, relays, supply and supervision are the same as in draft 5.
 
 ## Draft 5, compared with draft 4
 

@@ -46,9 +46,9 @@ ROTATION = [  # (footprint regex, degrees added to KiCad's rotation), the first 
     # Connectors: fitted pad by pad to the supplier's EasyEDA footprints of C122413, C277684, C127367
     # and C49257 (J6, C503478, is the 3-way version of C277684 and follows the same rule, not fitted itself); the Micro-Fit pegs then land in their holes too. Not yet seen in JLCPCB's preview.
     (r"^Molex_Micro-Fit_3\.0_", 180),
-    (r"^PinHeader_1x0[23]_", 270),  # 1x02 (JP2): by analogy with J7; both ways round are electrically the same
+    (r"^PinHeader_1x0[23]_", 270),  # 1x02 (JP2): by analogy with the 1x3 header of drafts 1-5; both ways round are electrically the same
 ]
-THT_CENTRE = ("J1", "J2", "J3", "J6", "J7", "JP2")  # through-hole parts: CPL point at the centre of the numbered pads,
+THT_CENTRE = ("J1", "J2", "J3", "J6", "JP2")  # through-hole parts: CPL point at the centre of the numbered pads,
 # not pin 1 and without the pegs
 CPL_SHIFT = {"J5": (0.0, 0.35)}  # mm, y up: supplier footprint C134092 has its origin 0.35 mm nearer the top edge
 

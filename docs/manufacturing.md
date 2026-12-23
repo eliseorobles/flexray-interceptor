@@ -5,8 +5,8 @@ The files in [`hardware/fab/`](../hardware/fab) are made for JLCPCB, but the Ger
 | File | Contents |
 | --- | --- |
 | `v1.2_gerbers.zip` | Gerber and drill files |
-| `v1.2_bom_jlcpcb.csv` | 67 lines with LCSC part numbers |
-| `v1.2_cpl_jlcpcb.csv` | Position and rotation of 178 parts. D13 and D14 stay empty on purpose |
+| `v1.2_bom_jlcpcb.csv` | 68 lines with LCSC part numbers |
+| `v1.2_cpl_jlcpcb.csv` | Position and rotation of 183 parts. D13 and D14 stay empty on purpose |
 | `v1.2.step` | The bare board, for an enclosure |
 
 `python3 scripts/gen_fab.py` makes all of them again from the KiCad files. `python3 scripts/check.py --fab` compares them with the board. Run it before you order.
@@ -24,9 +24,10 @@ The files in [`hardware/fab/`](../hardware/fab) are made for JLCPCB, but the Ger
 ## Assembly settings
 
 - Top side only, with "confirm parts placement" switched on.
-- Through-hole parts to include: J1, J2, J3, J6, J7, JP2 and the two Pico sockets. Buy a 2.54 mm jumper cap for JP2.
+- Through-hole parts to include: J1, J2, J3, J6, JP2 and the two Pico sockets. Buy a 2.54 mm jumper cap for JP2.
 - The Pico 2 W is not part of the order. Buy it with pin headers (Pico 2 WH), or solder them on.
 - Write in the order notes: "J5: please solder all four shell tabs." They get no solder paste, and the plug pulls on them.
+- JLCPCB's "Economic" assembly drills two or three 1.152 mm tooling holes into the board. Write in the order notes: "Tooling holes only at (10, 4), (94, 90) or (92, 97) mm from the top left corner. Not in the top right corner." Those points have only ground around them on all four layers. Choose "Confirm production file" and look for the holes. "Standard" uses edge rails instead.
 - Do not accept substitutes for U1 (LMR51635**X**F, 400 kHz) or the fuses (slow blow).
 - Test points, JP1 and mounting holes are not assembled.
 
@@ -84,6 +85,7 @@ JLCPCB's part library is not always oriented like KiCad's. `gen_fab.py` holds ro
 | U12 | 74LVC1G38 (C2867613) | IC: pin 1 (dot) | bottom-right | RELAY_RQ_1 | 41.5, 18.0 |
 | U13 | 74LVC1G38 (C2867613) | IC: pin 1 (dot) | bottom-right | RELAY_RQ_2 | 41.5, 39.0 |
 | U14 | LM2903 (C7549) | IC: pin 1 (dot) | top-left | RAIL_OK | 44.5, 86.7 |
+| U15 | TCAN1042VDRQ1 (C485806) | IC: pin 1 (dot) | top-right | CAN_TXD | 91.5, 75.2 |
 
 D1 and D3 (SMBJ33CA) have no polarity.
 
@@ -91,7 +93,7 @@ Also check these by eye:
 
 - J1, J2, J3 and J6 open toward the **left** edge.
 - J5 opens toward the **bottom** edge and is flush with it.
-- J7 and JP2 have pin 1 at the square pad.
+- JP2 has pin 1 at the square pad.
 - The two Pico sockets are 17.78 mm apart.
 
 `python3 scripts/placement_table.py` prints the table again after a layout change.

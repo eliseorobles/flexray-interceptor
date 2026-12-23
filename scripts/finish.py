@@ -46,8 +46,8 @@ FRONT_NAMED = ("J1", "J2", "J3", "J6")
 FRONT_NAMES = [("J1 LINK1", 11.5, 8.0, 1.0, 0), ("J3 LINK2+AUX", 8.0, 25.9, 1.0, 0),
                ("J2 12V A", 12.1, 54.5, 1.0, 90), ("J6 12V B+IGN", 12.1, 75.0, 1.0, 90)]
 LABELS = [  # text, x, y, size, rotation
-    ("OBD-C  NOT USB!", 67.5, 88.6, 1.0, 0),
-    ("FlexRay v1.2-d5  2026-12", 57.0, 21.5, 1.0, 0), ("S/N:", 50.5, 23.4, 1.0, 0),
+    ("OBD-C  NOT USB!", 44.0, 97.7, 1.0, 0), ("COMMA CAN", 76.3, 90.3, 1.0, 0), ("J3 AUX", 63.4, 87.1, 1.0, 0),
+    ("FlexRay v1.2-d6  2026-12", 57.0, 21.5, 1.0, 0), ("S/N:", 50.5, 23.4, 1.0, 0),
     ("RESEARCH ONLY - NOT ASIL", 80.0, 98.6, 1.0, 0),
 ]
 
@@ -57,7 +57,7 @@ REF_OFFSET = {**{f"TP{n}": (2.9, 0.0) for n in range(30, 38)}, "F1": (4.3, -1.6)
 REF_OFFSET |= {"TP18": (0.0, 1.8), "TP20": (0.0, -1.6), "TP21": (0.0, -1.6)}
 # The row of test points along the edge: names turned, a horizontal name is wider than the distance to the next point
 REF_TURNED = {f"TP{n}": (0.0, 3.1) for n in (19, 13, 14, 15, 16, 17)}
-NO_REF = {"JP1", "JP2"}  # their function is printed instead
+NO_REF = {"JP1", "JP2", "JP3", "JP4"}  # their function is printed instead
 
 
 def drop_crumbs(board):

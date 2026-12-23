@@ -4,7 +4,7 @@ about: A fault, a risk or a doubt in the circuit, the layout, the order files or
 title: "[review] "
 ---
 
-**Version:** v1.2-draft5
+**Version:** v1.2-draft6
 
 **Where** (part, net, schematic page, coordinates or document):
 

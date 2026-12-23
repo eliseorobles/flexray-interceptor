@@ -137,11 +137,13 @@ Some units have parts in series that a meter cannot see. If the reading and the 
 J5 has the shape of USB-C but is **not a USB port**. It follows comma's OBD-C pinout:
 
 - 12 V through its own fuse F3 and an SMBJ24A clamp, on A4 and A9. F3 is 2 A, F1 and F2 are 3 A, so a short in the comma cable should blow F3 first and leave the board running. The two contacts of J5 carry 2.5 A together. The tracks at the connector narrow to 0.25 to 0.3 mm, so they are not meant for a lasting overload.
-- `KCAN` on A2/A3 and a second CAN bus, `AUX`, on A11/A10, both without termination on the board
+- `KCAN`, a CAN bus of the car, on A2/A3, without termination on the board
+- The board's own CAN link on A11/A10 (CAN1): U15, a TCAN1042 on GPIO 0 and 1, with 120 ohm at R102. CAN2 (B2/B3) stays open on purpose: comma's software may forward it to CAN0, which is the car's bus
+- The `AUX` pair of J3 leads nowhere as delivered. To pass a second car CAN bus to the comma instead of the link, cut 1-2 and solder 2-3 on **both** JP3 and JP4. The comma must then use USB
 - Ignition on SBU2, pulled low when the ignition is on
 - SBU1 to ground through 330 ohm (R80), which tells the comma which way round the plug sits. comma asks for about 100 ohm, but also drives this pin to 5 V, which would put 0.25 W into a 0.1 W resistor. Not yet tested with a comma device
 
-FlexRay data reaches the comma device over the Pico's own USB port.
+FlexRay data reaches the comma device over the Pico's own USB port, or over the CAN link once there is software for it.
 
 ## Stackup
 

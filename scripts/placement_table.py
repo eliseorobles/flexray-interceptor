@@ -29,7 +29,7 @@ KINDS = [
     (r"^D(11|12)$", "1", "BAT54W: cathode"), (r"^D(7|8|9|10)$", "3", "ESD2CAN24: ground pin 3"),
     (r"^D21$", "3", "BAT54S: pin 3 (centre tap)"), (r"^LED\d$", "1", "LED: cathode"),
     (r"^C1$", "2", "electrolytic: minus (marked side)"),
-    (r"^U(1|3|4|5|6|7|8|10|11|12|13|14)$", "1", "IC: pin 1 (dot)"), (r"^U9$", "1", "LM4040: pin 1 (cathode)"),
+    (r"^U(1|3|4|5|6|7|8|10|11|12|13|14|15)$", "1", "IC: pin 1 (dot)"), (r"^U9$", "1", "LM4040: pin 1 (cathode)"),
     (r"^Q\d$", "1", "transistor: pin 1"), (r"^K\d$", "1", "relay: pin 1 (coil +)"),
 ]
 print("| Ref | Part (LCSC) | Look for | Pad is on the | Net on that pad | x, y mm |")

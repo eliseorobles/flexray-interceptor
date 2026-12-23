@@ -2,7 +2,7 @@
 
 No firmware is included. The board follows the pin map of [`pico-flexray`](https://github.com/dynm/pico-flexray) and its fork [`smnogar/pico-flexray`](https://github.com/smnogar/pico-flexray) (branch `fix-dropouts`), so either is a natural starting point. Neither had a license file when this was written (December 2026), so ask the authors before you redistribute modified versions.
 
-**Unmodified firmware does not work as is.** It never kicks the watchdog, so with 12 V connected the Pico is reset about every 0.3 s. It also drives GPIO 7 as a debug output, which is an input here.
+**Unmodified firmware does not work as is.** It never kicks the watchdog, so with 12 V connected the Pico is reset about every 0.3 s. It also drives GPIO 7 as a debug output, which is an input here, and prints text on GPIO 0, which jams the CAN link. Turn that off with `pico_enable_stdio_uart(<target> 0)`.
 
 > [!WARNING]
 > **Do not just add a watchdog kick.** `pico-flexray` requests both relays at every start, about 0.6 s before it forwards anything. With a working kick and without the cap on JP2, it cuts a live link each time. Remove those requests first.
@@ -11,7 +11,7 @@ No firmware is included. The board follows the pin map of [`pico-flexray`](https
 
 | GPIO | Signal | Direction | Same as `pico-flexray` |
 | --- | --- | --- | --- |
-| 0, 1 | UART TX, RX (J7) | out, in | no |
+| 0, 1 | CAN TXD, RXD of U15, the link to a comma device | out, in | no |
 | 2 | `BGE_REQ`: request to enable the transmitters | out | yes |
 | 3 | `STBN`: transceiver standby, high = awake | out | yes |
 | 4, 5, 6 | FR2 TXD, TXEN, RXD (link 1, module side) | out, out, in | yes |
@@ -96,3 +96,11 @@ gpio_set_inover(RXD_FR_2_PIN, GPIO_OVERRIDE_HIGH);
 - Only FlexRay channel A is accepted. For channel B, change the start value of the frame CRC in `flexray_frame.c` from `0xFEDCBA` to `0xABCDEF`.
 
 How to connect it to a car: [safety.md](safety.md#listening-in-a-car).
+
+## CAN link to a comma device
+
+U15 is only a transceiver. The CAN controller has to be software, for example [`can2040`](https://github.com/KevinOConnor/can2040) (GPL-3.0, one PIO block, up to 1 Mbit/s). It is not written yet, and it has not been shown that it runs beside FlexRay forwarding without lost frames. As `pico-flexray` uses the PIO blocks today, CAN and a second FlexRay link do not fit at once.
+
+- Classic CAN, 500 kbit/s, 8 bytes per frame: send selected FlexRay frames only.
+- The link is on CAN1 of the OBD-C pinout (A11/A10), bus 1 of the comma's panda. Leave `obd_can_routing` off, which is the default. Software that turns it on listens on CAN3 (B11/B10), which is not connected here.
+- Set TXD high before the pin becomes an output. Stop sending after 32 failed frames in a row, or a shorted cable overloads R102.
