@@ -9,7 +9,7 @@ A Raspberry Pi Pico 2 board that sits between two FlexRay nodes in a car, reads 
 > [!WARNING]
 > **Status: designed, not built, not tested.** No prototype has been made, and nothing here has been measured on hardware. The board is meant for research on a bench. It is not a safety product, it is not ASIL rated, and it must not be used to steer a car on public roads.
 
-**Reviewers wanted.** The current version is draft 2 (tag `v1.2-draft2`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
+**Reviewers wanted.** The current version is draft 4 (tag `v1.2-draft4`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
 
 ## The problem
 
@@ -62,7 +62,7 @@ The board is not tied to one brand. It has two generic FlexRay links, two CAN pa
 | Supervision | TPS3430 window watchdog, four voltage comparators, 5 V over-voltage cut-off, hardware gating independent of the firmware |
 | Power | Two separate fused 12 V inputs with surge and reverse polarity protection, synchronous 5 V converter |
 | Other buses | Two CAN buses, 12 V and ignition passed to a [comma](https://comma.ai) device on an OBD-C connector |
-| Board | 100 x 100 mm, 4 layers, 177 placed parts, BOM and placement files for JLCPCB |
+| Board | 100 x 100 mm, 4 layers, 178 placed parts, BOM and placement files for JLCPCB |
 
 ## The board is code
 

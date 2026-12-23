@@ -23,9 +23,9 @@ These are open. Some need firmware, some a change in the next revision.
 
 1. **A hung Pico keeps a link split for up to about 150 ms**, the watchdog time plus the relay release. The RP2350's internal watchdog should catch most hangs much sooner, in 10 to 20 ms.
 2. **The board cannot see its own relays.** If a relay fails to switch, the firmware would forward frames while both sides are still joined. It has to prove the relay state from the received traffic ([firmware rule 7](firmware.md#rules)).
-3. **The overvoltage cut-off on the 5 V rail limits a fault, it does not make it harmless.** With an open R4 or a shorted feedback pin the rail peaks at about 6 V for some tens of microseconds before the converter stops (calculated), and again at every retry. The limit of the transceivers and the Pico is 5.5 V. A shorted switch inside the converter is not stopped at all.
-4. **The supply monitors can fail silently.** With R33 open, C32 or D22 shorted or the reference U9 shorted, every monitor reports "OK". The overvoltage circuit has a second supply from 5 V and should then shut the board down, because it sees no reference. That has not been tested.
-5. **There is a gap between the 5 V monitor and the transceivers.** The monitor may trip as low as 4.46 V, while a transceiver may go to standby anywhere between 4.5 and 4.73 V. In between, a split link can be dead with `HWOK` still high.
+3. **The overvoltage cut-off on the 5 V rail limits a fault, it does not make it harmless.** With an open R4 or a shorted feedback pin the rail peaks at about 5.6 to 6 V and stays above 5.5 V for up to roughly 0.3 ms (calculated), and again at every retry. The limit of the transceivers and the Pico is 5.5 V. A shorted switch inside the converter is not stopped at all.
+4. **The supply monitors can fail silently.** With R33 open, C32 or D22 shorted or the reference U9 shorted, every monitor reports "OK". The overvoltage circuit has a second supply from 5 V and should then shut the board down, because it sees no reference. That has not been tested. **It does not help when the supply pin of U8 is open:** then the monitors report "OK" and only the watchdog still works. [Step 4](bring-up.md#4-supply-monitors) finds this, so repeat it before every new stage.
+5. **Short dips of the 5 V rail go unseen.** The monitor switches off before a transceiver can drop out (4.78 against 4.73 V, calculated), but its filter hides dips shorter than about 0.3 ms. A transceiver can react faster than that, so a split link can be dead for a moment with `HWOK` still high.
 6. **A stuck request or a stuck `HWOK` is obeyed,** and an open or stuck input of the `HWOK` gate makes one kind of fault invisible. A relay request that is itself stuck high splits its link while the other link is in use. `HWOK` stuck high switches off the supply monitoring.
 7. **A welded relay contact holds a link split.** A bypass contact that fails open breaks the link.
 8. **Relay release and handover have not been measured.** How many frames are lost, and how a car reacts to that, is unknown. Every split interrupts forwarding for at least 10 ms, two cycles of a 5 ms bus. A node that loses its partner's sync frames may stop sending.
@@ -40,7 +40,8 @@ These are open. Some need firmware, some a change in the next revision.
 All of these must be true, with written results:
 
 - [ ] The full [bring-up plan](bring-up.md) has passed on this board
-- [ ] JP1 is closed and JP2 is open
+- [ ] JP1 is closed and the cap is off JP2
+- [ ] The [termination](design.md#termination-check) of both halves has been measured
 - [ ] The firmware follows every [rule](firmware.md#rules), including limits on steering angle and rate
 - [ ] The firmware detects a relay that did not switch, tested by disconnecting a coil
 - [ ] Loss of power, a hang and a pulled plug have been tried on the bench while frames were being forwarded
@@ -50,10 +51,19 @@ All of these must be true, with written results:
 
 Before the board is connected to a car for the first time:
 
-- [ ] The [bring-up plan](bring-up.md) has passed, including the tests for shorts on the bus and CAN pins
-- [ ] The cap is on JP2 (`LISTEN`), and `HWOK` (TP13) stays low with 12 V connected
-- [ ] The cable has passed its [continuity test](cable.md#continuity-test)
-- [ ] The [bypass plug](cable.md#bypass-plug) is at hand
+- [ ] Steps 1 to 4 of the [bring-up plan](bring-up.md) have passed on this board, the cap test included, with the [listening firmware](firmware.md#listening-only)
+- [ ] The cap is on JP2 (`LISTEN`), JP1 is closed, and `HWOK` (TP13) stays low with 12 V connected
+- [ ] With 12 V and the cap: TP17 and TP18 below 0.4 V, and less than 0.1 V between J1 pins 3 and 4
+- [ ] Only J1 and pins 1 and 2 of J2 are wired. J3 and J5 are covered and J6 is empty. **No comma device:** it is an active node on the car's CAN buses
+- [ ] The 12 V wire has its own 3 A fuse at the tap. The fuses on the board do not protect the wire
+- [ ] The laptop runs on its battery
+
+**Tap the pair, do not cut it.** J1 pin 3 to FlexRay minus, pin 4 to plus, twisted and as short as possible (aim for 0.3 m or less, our judgement). Unplugging J1 then leaves the car's link whole. If you use an intercept cable instead, the [continuity test](cable.md#continuity-test) must have passed and the [bypass plug](cable.md#bypass-plug) must be at hand.
+
+1. Read and save the fault codes of the car.
+2. Disconnect the battery as the maker describes, connect the board, reconnect. Some cars have two batteries.
+3. Stay parked. At any new warning unplug J1 and stop.
+4. Read the fault codes again and compare.
 
 ## Order of work
 

@@ -4,6 +4,9 @@ No firmware is included. The board follows the pin map of [`pico-flexray`](https
 
 **Unmodified firmware does not work as is.** It never kicks the watchdog, so with 12 V connected the Pico is reset about every 0.3 s. It also drives GPIO 7 as a debug output, which is an input here.
 
+> [!WARNING]
+> **Do not just add a watchdog kick.** `pico-flexray` requests both relays at every start, about 0.6 s before it forwards anything. With a working kick and without the cap on JP2, it cuts a live link each time. Remove those requests first.
+
 ## Pin map
 
 | GPIO | Signal | Direction | Same as `pico-flexray` |
@@ -33,8 +36,8 @@ PICO_FLEXRAY_DIR=/path/to/smnogar/pico-flexray python3 scripts/check.py
 ## Rules
 
 1. **Start kicking first.** Make one falling edge on GPIO 15 as the very first action in `main()`, without conditions, then one every 96 ms counted from it. After a watchdog reset the first kick must come within about 116 ms, boot time included. It has no earliest time, so do not wait. Next, set all TXEN high, all requests low and `STBN` high: with `STBN` low the receivers are off, and RXD shows a wake flag instead of the bus. After a reset by the *internal* watchdog the external one keeps counting from the last kick, so a second reset usually follows. It is harmless as long as the board stays in bypass.
-2. **Kick only when alive.** Send a kick only if the main loop has reported since the last one. A supply fault should drop the requests, not stop the kicks.
-3. **Use the internal watchdog too,** with a timeout of about 10 to 20 ms.
+2. **Kick only when alive.** Send a kick only if the main loop and core 1 have both reported since the last one. A supply fault should drop the requests, not stop the kicks.
+3. **Use the internal watchdog too,** with a timeout of about 10 to 20 ms. Remove the periodic UART statistics of `pico-flexray` and the long waits at its start first: they block for longer than that.
 4. **Start in bypass.** Split a link only with `HWOK` stable, both 12 V inputs OK, `WD_SET1` high, the ignition on and the car standing still.
 5. **Give the relay time.** Keep the transmitters idle for at least 10 ms after *both* the relay request and `BGE_REQ` are high. The relay does not move before that, so the wait in `pico-flexray` between the two does nothing here.
 6. **Let go on any doubt.** Drop all requests when `HWOK` is lost, or when one side of a split link receives nothing valid for more than two FlexRay cycles (start with 15 ms for a 5 ms cycle). Stay in bypass until a restart.
@@ -49,7 +52,7 @@ PICO_FLEXRAY_DIR=/path/to/smnogar/pico-flexray python3 scripts/check.py
 
 ## Flashing
 
-Flash with the board on USB power only. With 12 V present, the watchdog resets the Pico out of its bootloader within about 0.3 s. To flash with 12 V connected, JP1 has to be open.
+Flash with the board on USB power only. In a car, unplug J2 and J6 first. With 12 V present, the watchdog resets the Pico out of its bootloader within about 0.3 s. To flash with 12 V connected, JP1 has to be open.
 
 ## Jumper JP1
 
@@ -62,6 +65,33 @@ With JP1 open, a hung Pico is not reset and keeps its requests high. `WDO` goes 
 
 ## Listening only
 
-Put the cap on JP2 (`LISTEN`). `HWOK` then stays low, whatever the firmware does. To run firmware that does not kick the watchdog, also open [JP1](#jumper-jp1).
+Put the cap on JP2 (`LISTEN`). `HWOK` then stays low, whatever the firmware does. Before you connect a bus, pass the cap test in [step 4](bring-up.md#4-supply-monitors).
 
-Before you connect a bus, check with 12 V that `HWOK` (TP13) stays low.
+`pico-flexray` needs these changes in `src/main.c`. They follow a proposal by GitHub user 2extrapickles. **Compiled** against `smnogar/pico-flexray`, branch `fix-dropouts`, commit `4f3256b`, with Pico SDK 2.2.0. **Never run on a board.**
+
+```c
+/* 1. Above main(). Kicks even if the main loop hangs: only for a board that never splits a link. */
+static repeating_timer_t wd_timer;
+static void wd_pulse(void) { gpio_put(15, 1); busy_wait_us_32(2); gpio_put(15, 0); }
+static bool wd_timer_cb(repeating_timer_t *t) { (void)t; wd_pulse(); return true; }
+
+/* 2. First lines of main(), before setup_pins() */
+gpio_init(15);
+gpio_set_dir(15, GPIO_OUT);
+wd_pulse();
+if (!add_repeating_timer_ms(-96, wd_timer_cb, NULL, &wd_timer)) panic("no watchdog timer");
+
+/* 3. In setup_pins(): three values from 1 to 0. STBN stays 1. */
+gpio_put(RELAY_FR_1_2, 0);
+gpio_put(RELAY_FR_3_4, 0);
+gpio_put(BGE_PIN, 0);
+/*    Keep gpio_init(7). Delete gpio_set_dir(7, GPIO_OUT) and gpio_put(7, 0): the pin is an input here. */
+
+/* 4. Directly after setup_forwarder_with_injector(...): in bypass FR1 and FR2 hear the same wire */
+gpio_set_inover(RXD_FR_2_PIN, GPIO_OVERRIDE_HIGH);
+```
+
+- Only link 1 (J1) is reported over USB. Put the bus that you want to record there.
+- Only FlexRay channel A is accepted. For channel B, change the start value of the frame CRC in `flexray_frame.c` from `0xFEDCBA` to `0xABCDEF`.
+
+How to connect it to a car: [safety.md](safety.md#listening-in-a-car).

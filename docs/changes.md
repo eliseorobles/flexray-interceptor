@@ -1,13 +1,14 @@
 # Changes and review
 
-Both versions below carry the text "FlexRay v1.2" on the board. Tell them apart by the git tag.
+From draft 4 on, the version is printed on the board ("v1.2-d4"). Older ones all say "FlexRay v1.2": tell them apart by the git tag. Draft 3 was a step between them and was never published.
 
 | Tag | State |
 | --- | --- |
-| [`v1.2-draft2`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft2) | The current design, December 2026. **Please review this one.** |
+| [`v1.2-draft4`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft4) | The current design, December 2026. Two bench boards come next. If they measure as calculated, this becomes the final v1.2. |
+| [`v1.2-draft2`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft2) | **Do not order it:** U12 and U13 are turned the wrong way in its placement file, and two vias collide with the shield slots of J5. |
 | [`v1.2-draft1`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft1) | The first published version. **Do not build it:** one shorted coil wire can hold a link split. |
 
-Neither has been built. Everything below is calculation, simulation or a check of the files. Nothing has been measured.
+None has been built. Everything below is calculation, simulation or a check of the files. Nothing has been measured.
 
 ## What a reviewer could look at
 
@@ -23,7 +24,39 @@ Open the [schematic](../hardware/v1.2_schematic.pdf) and `hardware/v1.2.kicad_pc
 
 Please [open an issue](https://github.com/erfanatg/flexray-interceptor/issues/new?template=design_review.md) for each finding. A reference (part, net, page or coordinates) and the evidence help most: a datasheet page, a calculation or a measurement.
 
-Known and accepted for this version, so no need to report: no ESD parts on the CAN lines, small parts with one pad solid in the ground copper, no common-mode chokes, the inductor saturating below the converter's current limit, three equal fuses.
+Known and accepted for this version, so no need to report: no ESD parts on the CAN lines (they only pass through), no common-mode chokes, the inductor saturating below the converter's current limit, three equal fuses.
+
+## Draft 4, compared with draft 3
+
+| Problem in draft 3 | Now | Checked by |
+| --- | --- | --- |
+| U12 and U13 were turned by 180 degrees in the placement file: the assembler's footprint of this part has pin 1 at another corner than its other SOT-23 parts | Corrected | Each leg of the assembler's own footprint, turned by the angle in the file, lands on the right pad |
+| One shorted capacitor (C41) switched off all supply monitoring and the cut-off | Two in series (C41, C44) | Simulation: with either one shorted, `HWOK` still drops |
+| A solder bridge at U11 could hold `HWOK` high once a link was split | Pins changed, R100 in front of the LED gate | `fault_sim.py`, now also started from two split links |
+| A 5 V track ran under the screw head at H2 | Moved | New check: only ground within 3.5 mm of a screw |
+| D13's leakage when hot raised the 12 V limit | D13 stays empty | |
+| R80 ran at 84 % of its rating, D20 was rated for 75 V | 0.25 W part, 200 V diode | |
+| The reference of the cut-off had no filter | C45 | Simulation: the peak does not grow |
+| The back label named the rows for the columns, and all drafts looked alike | Every pin has its label, checked against the net list. Version and a place for a serial number | `check.py` |
+| Printed texts were smaller than JLCPCB's minimum | 1.0 mm high, 0.15 mm lines | Rule in the KiCad project |
+| The only scope ground was more than 50 mm from the bus | TP20 and TP21 | |
+| Small parts had one pad in solid copper, which can lift them | Thermal spokes, except at the converter. Three fiducials | |
+| Texts about listening, tapping and termination were missing | [safety.md](safety.md#listening-in-a-car), [firmware.md](firmware.md#listening-only), [design.md](design.md#termination-check) | The firmware change has been compiled, not run |
+
+The FlexRay pairs and the converter are unchanged.
+
+New in `check.py`: it compares the copper pours with a fresh fill, looks for copper under screws, and refuses single parts that could silence the monitors.
+
+## Draft 3, compared with draft 2
+
+After a review of draft 2 by GitHub user 2extrapickles. The copper differs only at J5. No part was moved.
+
+| Problem in draft 2 | Now | Checked by |
+| --- | --- | --- |
+| Two ground vias beside J5: one overlapped a shield slot by 0.025 mm, the other left 0.17 mm. KiCad's rule check skips slots | Vias removed, the pins use the shell tabs | New check in `pcb_checks.py`: every hole and slot against every other |
+| The 5 V monitor could trip below the point where a transceiver drops out, and the cut-off could trip on a healthy rail | New values with 0.1 % resistors, D14 left empty, and U8 is an LM2901B with a smaller offset | New worst-case calculation in `check.py` |
+| R80 took 0.25 W when the comma drives SBU1 to 5 V, and is rated 0.1 W | 330 ohm | `check.py`. Not tested with a comma device |
+| D27 and D28 were missing in the placement table | Added | `placement_table.py` |
 
 ## Draft 2, compared with draft 1
 
@@ -31,7 +64,7 @@ Known and accepted for this version, so no need to report: no ESD parts on the C
 | --- | --- | --- |
 | All coil switches sat on the ground side. A coil wire touching ground, or a transistor shorted from drain to gate, held a link split | Two switches per coil on opposite sides, each with its own gate chip (Q4, Q5, U12, U13) | `fault_sim.py`: 224 single faults, none holds a relay without a documented reason |
 | One enable line for all four transmitters | Enabled per link, together with that link's relay | Exact pin lists in `check.py` |
-| Nothing stopped the 5 V rail if the converter lost its feedback | Cut-off above 5.33 V (U14), which also forces bypass | Calculation, and a simplified simulation of start-up, supply dips and a lost feedback. The simulation is not part of this repository |
+| Nothing stopped the 5 V rail if the converter lost its feedback | Cut-off above 5.3 V (U14), which also forces bypass | Calculation, and a simplified simulation of start-up, supply dips and a lost feedback. The simulation is not part of this repository |
 | `HWOK` floated if one joint opened, and could read as "good" | A pull-down at each gate that uses it, and 1 kohm in the request lines | Every track and via of `HWOK` broken in turn |
 | Input clamps conducted during a 35 V load dump and with reversed polarity | SMBJ33CA. The comma port has its own clamp behind F3 | Datasheet values |
 | J2 and J6 were the same connector | J6 has three ways. **The cable needs another plug** | `check.py` |

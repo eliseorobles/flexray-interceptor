@@ -48,6 +48,7 @@ The definition in [`hardware/cable.json`](../hardware/cable.json) is compared wi
 
 - Twist each FlexRay pair and the K-CAN pair, and keep the K-CAN tap short.
 - Do not power the board from the SAS plug. Its supply is shared with other units and has little margin.
+- Fuse each 12 V wire at the tap, 3 A. The fuses on the board do not protect the wire.
 - Take the two 12 V inputs from two separately fused circuits, with two separate ground points.
 - Choose circuits that switch off with the ignition. The board has no sleep mode and draws about 60 mA (estimate), which is 1.4 Ah per day without the comma device.
 
@@ -57,7 +58,9 @@ With J1 unplugged, the link in the car is **open**. Make a plug that joins pins 
 
 ## Continuity test
 
-Everything unpowered, with the cable plugged into the board. Measure at the far end of the cable.
+First without the board, because its relay joins both sides and hides swapped wires: plug A pins 8 and 9 to cavities 1 and 2 of the J1 plug, plug B pins 8 and 9 to cavities 3 and 4, and plug A open to plug B.
+
+Then with the cable plugged into the board, everything unpowered. Measure at the far end of the cable.
 
 | From | To | Expected |
 | --- | --- | --- |
@@ -70,5 +73,5 @@ Everything unpowered, with the cable plugged into the board. Measure at the far 
 | Car pin 7 (tap), car pin 20 (tap) | J5 pad A3, pad A2 | connected. Use a USB-C breakout: a probe can bridge the pads |
 | Car pin 7 | Car pin 20 | not shorted |
 | Car pin 3 (tap) | Pin 3 of the J6 plug | connected, with the 1 A fuse in place |
-| +12 V wire of J2 or J6 | its ground wire | about 4.2 kohm (4.7 k in parallel with a 40 k divider) |
+| +12 V wire of J2 or J6 | its ground wire | 3.6 to 4.35 kohm with the red probe on ground (4.7 k in parallel with a 40 k divider; the other way round the input diode conducts and it reads about 3.7 k) |
 | Ground wire of J2 or J6 | TP19 | connected |
