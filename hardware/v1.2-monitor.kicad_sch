@@ -4688,7 +4688,7 @@
       (effects
         (font
           (size 1.27 1.27))))
-    (property "Value" "470"
+    (property "Value" "680 0.5W"
       (at 292.1 54.356 90)
       (effects
         (font
@@ -4705,7 +4705,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C17710"
+    (property "LCSC" "C543547"
       (at 292.1 57.15 90)
       (effects
         (font
@@ -4927,7 +4927,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "about 0.5-1.2 mA over 9-16 V (R33 drops 1-2 V)"
+    (property "Note" "about 0.5-1.2 mA over 9-16 V (R33 drops 1.5-3.3 V)"
       (at 373.38 67.31 0)
       (effects
         (font

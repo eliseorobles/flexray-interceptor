@@ -15,7 +15,6 @@ Ideas for the next revision:
 - Let the Pico measure the 2.5 V reference and read back `BGE`
 - ESD protection on the CAN lines
 - Relay feedback
-- A 2 A fuse for the comma port, so that it blows before the input fuses
 
 ## Making a change
 

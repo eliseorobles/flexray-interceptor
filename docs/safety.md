@@ -29,9 +29,9 @@ These are open. Some need firmware, some a change in the next revision.
 6. **A stuck request or a stuck `HWOK` is obeyed,** and an open or stuck input of the `HWOK` gate makes one kind of fault invisible. A relay request that is itself stuck high splits its link while the other link is in use. `HWOK` stuck high switches off the supply monitoring.
 7. **A welded relay contact holds a link split.** A bypass contact that fails open breaks the link.
 8. **Relay release and handover have not been measured.** How many frames are lost, and how a car reacts to that, is unknown. Every split interrupts forwarding for at least 10 ms, two cycles of a 5 ms bus. A node that loses its partner's sync frames may stop sending.
-9. **Long surges.** The input clamps stay silent at a 35 V suppressed load dump. An unsuppressed one (79 to 101 V) would destroy them. The comma port has its own 24 V clamp behind F3, which a long 35 V pulse can destroy. All three fuses are equal, so an input fuse may then open first: the board stops and falls back to bypass. The fuses are rated to break only 50 A at 32 V.
+9. **Long surges.** The input clamps stay silent at a 35 V suppressed load dump. An unsuppressed one (79 to 101 V) would destroy them. The comma port has its own 24 V clamp behind F3, which a long 35 V pulse can destroy. F3 (2 A) should then open before the input fuses (3 A). The input fuses are rated to break only 50 A at 32 V, F3 50 A at 63 V.
 10. **A first shorted coil switch does nothing by itself, so it can go unnoticed.** The second one then splits the link. The [start test](firmware.md#rules) finds both kinds, if the firmware runs it.
-11. **Temperature.** The Pico 2 W and the relays are rated to 70 °C, and the relays need close to the full 5 V at that temperature.
+11. **Temperature.** The Pico 2 W and the relays are rated to 70 °C, and the relays need close to the full 5 V at that temperature. **Mount the board low and in the shade, never on the dashboard, in the sun or at a heater outlet.** The firmware should read the Pico's temperature and refuse to split a link when it is too hot ([rule 10](firmware.md#rules)).
 12. **A bad contact at the Pico's `RUN` pin** has the same effect as an open JP1: after a hang the link splits again in bursts.
 13. **A shorted ESD diode or transceiver pin** kills the bus even in bypass. Keep the bypass plug in the car.
 

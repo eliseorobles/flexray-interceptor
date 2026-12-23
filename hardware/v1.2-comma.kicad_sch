@@ -1905,7 +1905,7 @@
       (effects
         (font
           (size 1.27 1.27))))
-    (property "Value" "3A slow-blow 32V 1206"
+    (property "Value" "2A slow-blow 63V 1206"
       (at 154.94 73.406 90)
       (effects
         (font
@@ -1922,13 +1922,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C1972473"
+    (property "LCSC" "C3158638"
       (at 154.94 76.2 90)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "own fuse for the comma feed, right at J5; same rating as F1/F2, so with one input F1 or F2 may blow first"
+    (property "Note" "own fuse for the comma feed, right at J5; smaller than F1 and F2 so that it goes first"
       (at 154.94 76.2 90)
       (effects
         (font

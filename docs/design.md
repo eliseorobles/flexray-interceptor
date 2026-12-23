@@ -136,7 +136,7 @@ Some units have parts in series that a meter cannot see. If the reading and the 
 
 J5 has the shape of USB-C but is **not a USB port**. It follows comma's OBD-C pinout:
 
-- 12 V through its own fuse F3 and an SMBJ24A clamp, on A4 and A9. F3 has the same 3 A rating as F1 and F2, so with only one input connected, a short in the comma cable may blow F1 or F2 first. The tracks at the connector narrow to 0.25 to 0.3 mm, so they are not meant for a lasting overload.
+- 12 V through its own fuse F3 and an SMBJ24A clamp, on A4 and A9. F3 is 2 A, F1 and F2 are 3 A, so a short in the comma cable should blow F3 first and leave the board running. The two contacts of J5 carry 2.5 A together. The tracks at the connector narrow to 0.25 to 0.3 mm, so they are not meant for a lasting overload.
 - `KCAN` on A2/A3 and a second CAN bus, `AUX`, on A11/A10, both without termination on the board
 - Ignition on SBU2, pulled low when the ignition is on
 - SBU1 to ground through 330 ohm (R80), which tells the comma which way round the plug sits. comma asks for about 100 ohm, but also drives this pin to 5 V, which would put 0.25 W into a 0.1 W resistor. Not yet tested with a comma device

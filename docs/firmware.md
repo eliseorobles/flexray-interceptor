@@ -48,7 +48,8 @@ PICO_FLEXRAY_DIR=/path/to/smnogar/pico-flexray python3 scripts/check.py
    - `BGE_REQ` alone must change nothing.
 
    `HWOK` is normally already high when the firmware starts, because the watchdog waits for its first timeout. That the upper switches obey `HWOK` is tested on the bench ([step 6](bring-up.md#6-relays-and-gates)).
-9. **Limit what is injected.** Check angle, rate and freshness of every steering command on the board itself.
+9. **Limit what is injected.** Check range, rate and freshness of every command on the board itself, steering as well as acceleration and braking.
+10. **Watch the heat.** Read the temperature sensor of the RP2350. Above a limit, do not split, and go back to bypass. The limit is not known yet: the chip is warmer than the air around it.
 
 ## Flashing
 

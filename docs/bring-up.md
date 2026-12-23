@@ -26,7 +26,7 @@ You need a multimeter and a bench supply with an adjustable current limit. A two
 Take the Pico out of its sockets. A fault in the converter could otherwise destroy it.
 
 - [ ] Apply 12 V to input A with a 50 mA limit, then raise the limit slowly.
-- [ ] `5V` (TP11) reads **4.95 to 5.15 V** (without a load it sits 30 to 60 mV higher than in use). Stop at any other value and look at R4, R5 and U1. If the rail hangs below 1 V, look at U14: its pin 8 must sit 1 to 3 V below the 12 V rail before 5 V rises.
+- [ ] `5V` (TP11) reads **4.95 to 5.15 V** (without a load it sits 30 to 60 mV higher than in use). Stop at any other value and look at R4, R5 and U1. If the rail hangs below 1 V, look at U14: its pin 8 must sit 1.5 to 4 V below the 12 V rail before 5 V rises.
 - [ ] Every hole of the empty Pico sockets stays below 3.6 V, except pin 39 (VSYS, close to the 5 V rail while the Pico is out). A solder bridge from a 9 V or 12 V pin would otherwise destroy the Pico.
 - [ ] Repeat with input B.
 - [ ] No relay clicks during this, and J1 pins 1 to 3 and 2 to 4 stay connected. One shorted switch or coil wire is not enough for a click, so a click means at least two faults. Step 6 finds single ones.

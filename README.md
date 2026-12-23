@@ -9,7 +9,7 @@ A Raspberry Pi Pico 2 board that sits between two FlexRay nodes in a car, reads 
 > [!WARNING]
 > **Status: designed, not built, not tested.** No prototype has been made, and nothing here has been measured on hardware. The board is meant for research on a bench. It is not a safety product, it is not ASIL rated, and it must not be used to steer a car on public roads.
 
-**Reviewers wanted.** The current version is draft 4 (tag `v1.2-draft4`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
+**Reviewers wanted.** The current version is draft 5 (tag `v1.2-draft5`). [What changed, and what to look at](docs/changes.md). If you downloaded an earlier version, do not build it.
 
 ## The problem
 

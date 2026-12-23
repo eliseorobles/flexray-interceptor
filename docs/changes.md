@@ -4,7 +4,8 @@ From draft 4 on, the version is printed on the board ("v1.2-d4"). Older ones all
 
 | Tag | State |
 | --- | --- |
-| [`v1.2-draft4`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft4) | The current design, December 2026. Two bench boards come next. If they measure as calculated, this becomes the final v1.2. |
+| [`v1.2-draft5`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft5) | The current design, December 2026. Two bench boards come next. If they measure as calculated, this becomes the final v1.2. |
+| [`v1.2-draft4`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft4) | Same copper. R33 and D22 are overloaded in a load dump. |
 | [`v1.2-draft2`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft2) | **Do not order it:** U12 and U13 are turned the wrong way in its placement file, and two vias collide with the shield slots of J5. |
 | [`v1.2-draft1`](https://github.com/erfanatg/flexray-interceptor/tree/v1.2-draft1) | The first published version. **Do not build it:** one shorted coil wire can hold a link split. |
 
@@ -24,7 +25,14 @@ Open the [schematic](../hardware/v1.2_schematic.pdf) and `hardware/v1.2.kicad_pc
 
 Please [open an issue](https://github.com/erfanatg/flexray-interceptor/issues/new?template=design_review.md) for each finding. A reference (part, net, page or coordinates) and the evidence help most: a datasheet page, a calculation or a measurement.
 
-Known and accepted for this version, so no need to report: no ESD parts on the CAN lines (they only pass through), no common-mode chokes, the inductor saturating below the converter's current limit, three equal fuses.
+Known and accepted for this version, so no need to report: no ESD parts on the CAN lines (they only pass through), no common-mode chokes, the inductor saturating below the converter's current limit.
+
+## Draft 5, compared with draft 4
+
+| Problem in draft 4 | Now | Checked by |
+| --- | --- | --- |
+| In a load dump (35 V for 0.4 s) R33 took more than its rating, and D22 could reach about 168 °C (limit 150) | R33 is 680 ohm, 0.5 W, on the same pads. D22 stays below about 140 °C | New limits in `check.py`, and a simulation of the pulse |
+| The comma fuse was as large as the input fuses (3 A) and larger than the two contacts of J5 carry (2.5 A) | F3 is 2 A. A short in the comma cable should blow it first and leave the board running | New rule in `check.py`. The current of a comma device has not been measured |
 
 ## Draft 4, compared with draft 3
 

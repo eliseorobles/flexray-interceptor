@@ -151,13 +151,13 @@ part("U8", "Comparator:LM2901", "LM2901B", "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm
     13: "RAIL_OK", 10: "VREF", 11: "SNS_RAIL",
     14: "V5_OK", 8: "VREF", 9: "SNS_5V",
     3: "CMP_VCC", 12: "GND"}, "", "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV")
-R("R33", "470", "12V_SYS", "CMP_VCC", fp="Resistor_SMD:R_0805_2012Metric",
+R("R33", "680 0.5W", "12V_SYS", "CMP_VCC", fp="Resistor_SMD:R_0805_2012Metric",
   note="limits the zener current when the TVS clamps (LM2901 abs max 36 V, SMBJ33CA clamps up to 53.3 V)")
 part("D22", "Device:D_Zener", "BZT52C27", "Diode_SMD:D_SOD-123", {1: "CMP_VCC", 2: "GND"}, "",
      "27 V (25.1-28.9 V over tolerance): keeps the LM2901 supply below its 36 V abs max when the TVS clamps (about 16 mA, 0.45 W during a 35 V load dump; about 55 mA, 1.5 W for a millisecond pulse at 53 V); no conduction at a 24-26 V jump start")
 C("C32", "100nF 50V", "CMP_VCC", "GND")
 part("U9", "custom:LM4040_SOT23", "LM4040-2.5", SOT23, {1: "VREF", 2: "GND", 3: "GND"}, "", "pin 3 tied to the anode, as the datasheet recommends near switching noise (SNOS633N)")
-R("R34", "10k", "CMP_VCC", "VREF", note="about 0.5-1.2 mA over 9-16 V (R33 drops 1-2 V)")
+R("R34", "10k", "CMP_VCC", "VREF", note="about 0.5-1.2 mA over 9-16 V (R33 drops 1.5-3.3 V)")
 for i, (sense, src, out, rt, rb, rh, pull, cl) in enumerate((
         ("SNS_A", "VIN_A", "A_OK", "30k 1%", "10k 1%", "200k", "3V3", "D11"),
         ("SNS_B", "VIN_B", "B_OK", "30k 1%", "10k 1%", "200k", "3V3", "D12"),
@@ -284,8 +284,8 @@ part("J5", "custom:USB_C_24", "OBD-C (NOT USB)", "Connector_USB:USB_C_Receptacle
     "A8": "SBU1", "B8": "SBU2"}, "C134092", "CAN0 = K-CAN on A2/A3, CAN1 = AUX on A11/A10, as v1. VBUS only on A4/A9: a plug ties all its VBUS pins, so two contacts carry it in either orientation (about 2.5 A); B4/B9 open so SBU2 (B8) can escape between the pad rows.")
 part("D23", "Device:D_Zener", "SMBJ24A", "Diode_SMD:D_SMB", {1: "COMMA_12V", 2: "GND"}, "",
      "clamp for the comma behind F3: D1/D3 let 35 V through, and the comma's input limit is not known")
-part("F3", "Device:Fuse", "3A slow-blow 32V 1206", "Fuse:Fuse_1206_3216Metric", {1: "12V_SYS", 2: "COMMA_12V"},
-     "", "own fuse for the comma feed, right at J5; same rating as F1/F2, so with one input F1 or F2 may blow first")
+part("F3", "Device:Fuse", "2A slow-blow 63V 1206", "Fuse:Fuse_1206_3216Metric", {1: "12V_SYS", 2: "COMMA_12V"},
+     "", "own fuse for the comma feed, right at J5; smaller than F1 and F2 so that it goes first")
 R("R80", "330 0.25W", "SBU1", "GND", note="orientation for the panda; 100 ohm (v1, and about what comma asks for) took 0.25 W when the panda drives SBU1 to 5 V for its relay")
 part("D20", "Device:D", "BAV21W", "Diode_SMD:D_SOD-123", {1: "IGN", 2: "IGN_IN"}, "", "200 V: negative pulses on an ignition wire exceed the 75 V of a 1N4148W")
 R("R81", "10k", "IGN", "Q3_B", note="v1 used 100 ohm here (overloaded)")
@@ -327,7 +327,7 @@ LCSC = {
     ("100nF 50V", "C_0402_1005Metric"): "C307331", ("1nF 50V", "C_0402_1005Metric"): "C1523", ("BAV21W", "D_SOD-123"): "C113947",
     ("2M 1%", "R_0603_1608Metric"): "C22976", ("22k", "R_0603_1608Metric"): "C31850",
     ("30k 1%", "R_0603_1608Metric"): "C22984", ("4.7k", "R_0603_1608Metric"): "C23162",
-    ("4.7k", "R_1206_3216Metric"): "C17936", ("470", "R_0805_2012Metric"): "C17710", ("49.9k 1%", "R_0603_1608Metric"): "C23184",
+    ("4.7k", "R_1206_3216Metric"): "C17936", ("680 0.5W", "R_0805_2012Metric"): "C543547", ("49.9k 1%", "R_0603_1608Metric"): "C23184",
     ("84.5k 0.1%", "R_0603_1608Metric"): "C705797", ("16k 0.1%", "R_0603_1608Metric"): "C326732",
     ("15k 0.1%", "R_0603_1608Metric"): "C326733", ("16.9k 0.1%", "R_0603_1608Metric"): "C861156",
     ("LM2903", "SOIC-8_3.9x4.9mm_P1.27mm"): "C7549", ("74LVC1G38", "SOT-23-5"): "C2867613",
@@ -348,6 +348,7 @@ LCSC = {
     ("AO3400A", "SOT-23"): "C20917", ("LM4040-2.5", "SOT-23"): "C111866",
     ("LM2901B", "SOIC-14_3.9x8.7mm_P1.27mm"): "C22427890", ("74LVC08", "SOIC-14_3.9x8.7mm_P1.27mm"): "C468253",
     ("74LVC1G11", "SOT-23-6"): "C22046", ("10uH Isat>=3A", "L_Bourns_SRN6045TA"): "C2046332",
+    ("2A slow-blow 63V 1206", "Fuse_1206_3216Metric"): "C3158638",  # SF-1206S200-2
     ("3A slow-blow 32V 1206", "Fuse_1206_3216Metric"): "C1972473",  # Bourns SF-1206S300-2, "Slow Blow" in its datasheet;
     # 0437003.WR (C99539) is a fast-acting fuse (Littelfuse 437 datasheet title)
     # C2982926 (same part) is "Standard Only" at JLCPCB; C47190 is accepted in Economic PCBA

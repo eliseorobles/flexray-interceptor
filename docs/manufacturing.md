@@ -5,7 +5,7 @@ The files in [`hardware/fab/`](../hardware/fab) are made for JLCPCB, but the Ger
 | File | Contents |
 | --- | --- |
 | `v1.2_gerbers.zip` | Gerber and drill files |
-| `v1.2_bom_jlcpcb.csv` | 66 lines with LCSC part numbers |
+| `v1.2_bom_jlcpcb.csv` | 67 lines with LCSC part numbers |
 | `v1.2_cpl_jlcpcb.csv` | Position and rotation of 178 parts. D13 and D14 stay empty on purpose |
 | `v1.2.step` | The bare board, for an enclosure |
 

@@ -366,10 +366,10 @@ def check_rules():
     # LM2901 supply (SMBJ33CA clamps up to 53.3 V; LM2901 abs max 36 V): a zener on CMP_VCC
     zs = [p for p in circuit.PARTS if p["symbol"] == "Device:D_Zener" and p["pins"]["1"] == "CMP_VCC" and p["pins"]["2"] == "GND"]
     r33 = P["R33"]
-    if len(zs) == 1 and zs[0]["value"] == "BZT52C27" and r33["pins"] == {"1": "12V_SYS", "2": "CMP_VCC"} and r33["value"] == "470":
-        ok("LM2901 supply: 470 ohm + 27 V zener limit CMP_VCC below the 36 V abs max")
+    if len(zs) == 1 and zs[0]["value"] == "BZT52C27" and r33["pins"] == {"1": "12V_SYS", "2": "CMP_VCC"} and r33["value"] == "680 0.5W":
+        ok("LM2901 supply: 680 ohm + 27 V zener limit CMP_VCC below the 36 V abs max")
     else:
-        fail("LM2901 supply is not limited by R33 470 ohm and a 27 V zener")
+        fail("LM2901 supply is not limited by R33 680 ohm and a 27 V zener")
 
     check_single_parts()
     check_lock()
@@ -393,7 +393,7 @@ ACTIVE = {  # parts whose type the design depends on (open collector, open drain
     "74LVC08": "U11", "74LVC1G38": "U12 U13", "LM2903": "U14", "AO3400A": "Q1 Q2", "AO3401A": "Q4 Q5", "MMBT3904": "Q3",
     "BZT52C12": "D16 D18", "BZT52C27": "D22", "SMBJ33CA": "D1 D3", "SMBJ24A": "D23", "ESD2CAN24DBZRQ1": "D7 D8 D9 D10",
     "BAV21W": "D20", "1N4148W": "D15 D17 D24 D25 D26 D27 D28", "SS510 (100V 5A)": "D2 D4", "G6K-2F-Y DC5": "K1 K2",
-    "3A slow-blow 32V 1206": "F1 F2 F3"}
+    "3A slow-blow 32V 1206": "F1 F2", "2A slow-blow 63V 1206": "F3"}
 
 
 RESISTORS = {  # both ends of every resistor that sets a level, a threshold or a default state
@@ -523,6 +523,19 @@ def check_values():
         ("TXEN pull-ups", max(v(f"R{n}") for n in range(20, 24)), 4700, 10000)]
     limits += [(f"worst case: {n}", x, lo, 9.9) for n, x, lo in five_volt_margins()]
     limits += [("R80 with SBU1 driven to 5.25 V, W", 5.25 ** 2 / v("R80"), 0, 0.125)]
+    # Supply of the monitors in a 35 V load dump (0.4 s, after the input diode): D22 has 25.65 V at the lowest. Its junction
+    # starts at 70 C and may reach 150 C; thermal impedance about 200 C/W at 0.4 s (data sheet of C173421, figure 2)
+    surge = (35 - 0.45 - 25.65) / v("R33")
+    rating = 0.5 if "0.5W" in P["R33"]["value"] else 0.125
+    limits += [("load dump: R33, share of its rating", surge ** 2 * v("R33") / rating, 0, 0.5),
+               ("load dump: junction of D22, C", 70 + 200 * 25.65 * surge, 0, 145),
+               ("supply of the monitors at 9.69 V, worst", 9.69 - v("R33") * 4.8e-3, 6.0, 9)]  # 4.5 V needed: 2.5 V input + 2 V
+    # Fuses: J5 carries the comma on two contacts of 1.25 A, and a short in the comma cable must take F3 first, not the board.
+    # Melting energy in A2s from the Bourns SF-1206S-2 table
+    amps = {ref: v(ref) for ref in ("F1", "F2", "F3")}
+    melt = {2.0: 0.339, 2.5: 0.605, 3.0: 0.933}
+    limits += [("comma fuse against the contacts of J5, A", amps["F3"], 1.5, 2.5),
+               ("comma fuse melts before the input fuses, ratio", min(melt[amps["F1"]], melt[amps["F2"]]) / melt[amps["F3"]], 2, 9)]
     before = len(failures)
     for name, x, lo, hi in limits:
         if not lo <= x <= hi:
@@ -649,7 +662,7 @@ def check_firmware_pins():
 SILK = {
     "F": {"J1 LINK1": ("J1", "CAR1_P MOD1_P"), "J3 LINK2+AUX": ("J3", "CAR2_P MOD2_P AUX_H"), "J2 12V A": ("J2", "VIN_A_RAW"),
           "J6 12V B+IGN": ("J6", "VIN_B_RAW IGN_IN"), "LISTEN ONLY": ("JP2", "RAIL_OK GND"), "CAP ON =": ("JP2", "RAIL_OK GND"),
-          "JP1 KEEP": ("JP1", "WDO RUN"), "CLOSED": ("JP1", "WDO RUN"), "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2-d4  2026-12": None, "S/N:": None,
+          "JP1 KEEP": ("JP1", "WDO RUN"), "CLOSED": ("JP1", "WDO RUN"), "OBD-C  NOT USB!": ("J5", "COMMA_12V"), "FlexRay v1.2-d5  2026-12": None, "S/N:": None,
           "RESEARCH ONLY - NOT ASIL": None},
     "B": {"J1 LINK 1": ("J1", "CAR1_P MOD1_P"), "J3 LINK 2 + AUX": ("J3", "CAR2_P MOD2_P AUX_H"),
           "J2 POWER A + K-CAN": ("J2", "VIN_A_RAW KCAN_H"), "J6 POWER B + IGN": ("J6", "VIN_B_RAW IGN_IN"),

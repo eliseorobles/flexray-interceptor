@@ -19,6 +19,16 @@
    "date": "2026-12-23",
    "reason": "U12, U13: rotation in the position file corrected",
    "changes": 1
+  },
+  {
+   "date": "2026-12-23",
+   "reason": "R33 680 ohm 0.5 W: load dump",
+   "changes": 1
+  },
+  {
+   "date": "2026-12-23",
+   "reason": "F3 2 A",
+   "changes": 1
   }
  ],
  "parts": {
@@ -872,10 +882,10 @@
    }
   ],
   "R33": [
-   "470",
+   "680 0.5W",
    "Device:R",
    "Resistor_SMD:R_0805_2012Metric",
-   "C17710",
+   "C543547",
    {
     "1": "12V_SYS",
     "2": "CMP_VCC"
@@ -2006,10 +2016,10 @@
    }
   ],
   "F3": [
-   "3A slow-blow 32V 1206",
+   "2A slow-blow 63V 1206",
    "Device:Fuse",
    "Fuse:Fuse_1206_3216Metric",
-   "C1972473",
+   "C3158638",
    {
     "1": "12V_SYS",
     "2": "COMMA_12V"
