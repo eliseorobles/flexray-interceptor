@@ -1410,8 +1410,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "d24f3699-6ec3-559a-8a12-cdb014ac7a2f")
-    (property "Reference" "#PWR137"
+    (uuid "1929d97b-0e4d-5d4e-b037-5ec3c7057b26")
+    (property "Reference" "#PWR140"
       (at 137.16 76.2 0)
       (effects
         (font
@@ -1435,11 +1435,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "1891658f-82b1-591b-a695-69270fed77d3"))
+      (uuid "01573105-086e-5f69-9509-ce976c5ebe96"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR137")
+          (reference "#PWR140")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1449,8 +1449,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "b2daaacd-4b63-5ec1-b140-da6112c0e7d5")
-    (property "Reference" "#PWR138"
+    (uuid "1a15a89e-e769-5a82-8894-a4666f9a8c97")
+    (property "Reference" "#PWR141"
       (at 187.96 90.17 0)
       (effects
         (font
@@ -1474,11 +1474,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "aaeb3367-c8d3-568c-8da6-f4fe78de333b"))
+      (uuid "29e7d1fd-8ee3-5ae8-933d-d7036b64a4e9"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR138")
+          (reference "#PWR141")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1488,8 +1488,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "5d923970-b1d2-55ee-8ce1-3b3eadf0ee29")
-    (property "Reference" "#PWR139"
+    (uuid "82c6c699-a75f-5c41-92e0-1e1457e619dd")
+    (property "Reference" "#PWR142"
       (at 208.28 97.79 0)
       (effects
         (font
@@ -1513,11 +1513,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "8d395f17-e1e0-52d1-a930-537602849533"))
+      (uuid "601f5cd8-2e01-5035-aa05-6cfc77a97ca9"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR139")
+          (reference "#PWR142")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1527,8 +1527,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "1929d97b-0e4d-5d4e-b037-5ec3c7057b26")
-    (property "Reference" "#PWR140"
+    (uuid "7a102c42-b0b9-5385-8280-e946e9e57e79")
+    (property "Reference" "#PWR143"
       (at 241.3 101.6 0)
       (effects
         (font
@@ -1552,11 +1552,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "01573105-086e-5f69-9509-ce976c5ebe96"))
+      (uuid "99e9d8c0-c859-50a7-be88-84f200db74ea"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR140")
+          (reference "#PWR143")
           (unit 1)))))
   (text "CAN 0 of the comma = K-CAN (A2/A3), CAN 1 = AUX pair of J3 (A11/A10). F3 is the fuse of the comma cable, D23 clamps surges for the comma.\nVBUS uses A4 and A9 only: a plug joins its VBUS pins, so this works in both directions. B4/B9 are open."
     (exclude_from_sim no)
@@ -1596,8 +1596,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "1a15a89e-e769-5a82-8894-a4666f9a8c97")
-    (property "Reference" "#PWR141"
+    (uuid "77274bdb-bbec-5e17-9a53-91437324a430")
+    (property "Reference" "#PWR144"
       (at 119.38 207.01 0)
       (effects
         (font
@@ -1621,11 +1621,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "29e7d1fd-8ee3-5ae8-933d-d7036b64a4e9"))
+      (uuid "f0250c6c-bd64-58e0-bac9-255a35206242"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR141")
+          (reference "#PWR144")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1635,8 +1635,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "82c6c699-a75f-5c41-92e0-1e1457e619dd")
-    (property "Reference" "#PWR142"
+    (uuid "2e9cfc1c-07fa-5d06-8668-5211059ff70f")
+    (property "Reference" "#PWR145"
       (at 119.38 222.25 0)
       (effects
         (font
@@ -1660,11 +1660,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "601f5cd8-2e01-5035-aa05-6cfc77a97ca9"))
+      (uuid "f56a5aa3-f82c-505c-aa75-50e480d715b5"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR142")
+          (reference "#PWR145")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1674,8 +1674,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "7a102c42-b0b9-5385-8280-e946e9e57e79")
-    (property "Reference" "#PWR143"
+    (uuid "7d74a134-0d43-51de-935b-85c9972f4cad")
+    (property "Reference" "#PWR146"
       (at 91.44 229.87 0)
       (effects
         (font
@@ -1699,11 +1699,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "99e9d8c0-c859-50a7-be88-84f200db74ea"))
+      (uuid "1b3e1fc4-9849-51ac-a37e-4cb90de368bb"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR143")
+          (reference "#PWR146")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1713,8 +1713,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "77274bdb-bbec-5e17-9a53-91437324a430")
-    (property "Reference" "#PWR144"
+    (uuid "b1121261-9a81-55ba-b287-9d1d6284dccd")
+    (property "Reference" "#PWR147"
       (at 170.18 203.2 0)
       (effects
         (font
@@ -1738,11 +1738,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "f0250c6c-bd64-58e0-bac9-255a35206242"))
+      (uuid "ed8aaa01-a6eb-5dd4-b711-488adcb4137f"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR144")
+          (reference "#PWR147")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1752,8 +1752,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "2e9cfc1c-07fa-5d06-8668-5211059ff70f")
-    (property "Reference" "#PWR145"
+    (uuid "97026364-0b96-5a9a-948e-2f96590c6b60")
+    (property "Reference" "#PWR148"
       (at 193.04 195.58 0)
       (effects
         (font
@@ -1777,11 +1777,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "f56a5aa3-f82c-505c-aa75-50e480d715b5"))
+      (uuid "4259f732-8a8b-50a3-83ff-ca16c386022d"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/8fb8ef0e-af35-5f9d-b3fb-780c81a82a94"
-          (reference "#PWR145")
+          (reference "#PWR148")
           (unit 1)))))
   (text "Ignition on: Q3 pulls SBU2 low, which the comma reads as ignition. R84/R85 divide 9-16 V to 2.7-4.9 V; D21 clamps it to 3.3 V."
     (exclude_from_sim no)
@@ -2012,7 +2012,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "100"
+    (property "Value" "330 0.25W"
       (at 210.82 95.25 0)
       (effects
         (font
@@ -2030,13 +2030,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C22775"
+    (property "LCSC" "C441918"
       (at 208.28 93.98 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "orientation for the panda, as v1"
+    (property "Note" "orientation for the panda; 100 ohm (v1, and about what comma asks for) took 0.25 W when the panda drives SBU1 to 5 V for its relay"
       (at 208.28 93.98 0)
       (effects
         (font
@@ -2065,7 +2065,7 @@
       (effects
         (font
           (size 1.27 1.27))))
-    (property "Value" "1N4148W"
+    (property "Value" "BAV21W"
       (at 60.96 187.706 0)
       (effects
         (font
@@ -2082,13 +2082,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C81598"
+    (property "LCSC" "C113947"
       (at 60.96 190.5 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" ""
+    (property "Note" "200 V: negative pulses on an ignition wire exceed the 75 V of a 1N4148W"
       (at 60.96 190.5 0)
       (effects
         (font

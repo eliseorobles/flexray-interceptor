@@ -2009,8 +2009,8 @@
       (type dash))
     (fill
       (type none))
-    (uuid "c178794d-205a-5ba6-a58b-a8e3bd9221dd"))
-  (text "5 V supply: LMR51635XF synchronous step-down converter, 400 kHz, 5.00 V"
+    (uuid "1bdc5c35-3ec5-5520-bbb7-ab6885931072"))
+  (text "5 V supply: LMR51635XF synchronous step-down converter, 400 kHz, 5.03 V"
     (exclude_from_sim no)
     (at 15.875 138.43 0)
     (effects
@@ -2018,7 +2018,7 @@
         (size 2 2)
         (bold yes))
       (justify left bottom))
-    (uuid "9889f530-19ce-56c0-b374-682cad3efe84"))
+    (uuid "18a967ee-3b06-57e1-af34-f5b795fbeb5d"))
   (symbol
     (lib_id "power:+12V")
     (at 38.1 171.45 0)
@@ -4030,7 +4030,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "53.6k 1%"
+    (property "Value" "84.5k 0.1%"
       (at 203.2 186.69 0)
       (effects
         (font
@@ -4048,13 +4048,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C23074"
+    (property "LCSC" "C705797"
       (at 200.66 185.42 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "RFBT, datasheet table 8-2"
+    (property "Note" "RFBT; the datasheet allows 10 k to 100 k"
       (at 200.66 185.42 0)
       (effects
         (font
@@ -4084,7 +4084,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "10.2k 1%"
+    (property "Value" "16k 0.1%"
       (at 203.2 207.01 0)
       (effects
         (font
@@ -4102,13 +4102,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C22772"
+    (property "LCSC" "C326732"
       (at 200.66 205.74 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "RFBB, 0.8 V x (1 + 53.6/10.2) = 5.00 V; 4.87-5.14 V with every tolerance (transceiver VCC 4.75-5.25 V)"
+    (property "Note" "RFBB, 0.8 V x (1 + 84.5/16) = 5.03 V; 4.95-5.10 V with every tolerance (transceiver VCC 4.75-5.25 V). One set with R55-R57, R90, R91: check.py five_volt_margins()"
       (at 200.66 205.74 0)
       (effects
         (font

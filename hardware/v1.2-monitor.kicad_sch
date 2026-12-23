@@ -2471,14 +2471,14 @@
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/18edbff2-0e48-5529-a4ab-ec17a18fb709"
           (reference "#PWR046")
           (unit 1)))))
-  (text "12 V channels switch at about 10.4 V rising / 9.9 V falling, the 5 V channel at 4.64 / 4.52 V. Outputs are open collector.\nRAIL_OK and V5_OK are pulled up from 5 V, so they are low whenever 5 V is missing.\nCap on JP2 (LISTEN): the board can never transmit or open a relay."
+  (text "12 V channels switch at about 10.4 V rising / 9.9 V falling, the 5 V channel at 4.86 / 4.84 V. Outputs are open collector.\nRAIL_OK and V5_OK are pulled up from 5 V, so they are low whenever 5 V is missing.\nCap on JP2 (LISTEN): the board can never transmit or open a relay."
     (exclude_from_sim no)
     (at 16.51 246.38 0)
     (effects
       (font
         (size 1.27 1.27))
       (justify left bottom))
-    (uuid "246be2d6-8ea0-5a6e-a888-e3d61c3608eb"))
+    (uuid "3aa33b7d-30c9-5ba5-9eee-21d3326e0322"))
   (polyline
     (pts
       (xy 269.24 15.24)
@@ -2924,7 +2924,7 @@
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
-    (at 350.52 217.17 0)
+    (at 350.52 232.41 0)
     (unit 1)
     (exclude_from_sim no)
     (in_bom yes)
@@ -2932,24 +2932,24 @@
     (dnp no)
     (uuid "440da690-fc54-50ae-991b-5b706928dc2f")
     (property "Reference" "#PWR057"
-      (at 350.52 217.17 0)
+      (at 350.52 232.41 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
     (property "Value" "GND"
-      (at 350.52 220.853 0)
+      (at 350.52 236.093 0)
       (effects
         (font
           (size 1.27 1.27))))
     (property "Footprint" ""
-      (at 350.52 217.17 0)
+      (at 350.52 232.41 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
     (property "Datasheet" ""
-      (at 350.52 217.17 0)
+      (at 350.52 232.41 0)
       (effects
         (font
           (size 1.27 1.27))
@@ -2961,14 +2961,53 @@
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/18edbff2-0e48-5529-a4ab-ec17a18fb709"
           (reference "#PWR057")
           (unit 1)))))
-  (text "Trips at 5.33 V: stops the converter and forces bypass.\nR93 and D26 keep it off until 5 V has fallen to about 2.4 V.\nSupplied through D27 before 5 V rises. If CMP_VCC is lost, D28 keeps it alive and the lost VREF trips it.\nIt cannot stop a shorted switch inside U1."
+  (symbol
+    (lib_id "power:GND")
+    (at 332.74 173.99 0)
+    (unit 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (uuid "4664a352-b13c-535b-b000-aa1d7955294f")
+    (property "Reference" "#PWR058"
+      (at 332.74 173.99 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "Value" "GND"
+      (at 332.74 177.673 0)
+      (effects
+        (font
+          (size 1.27 1.27))))
+    (property "Footprint" ""
+      (at 332.74 173.99 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "Datasheet" ""
+      (at 332.74 173.99 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (pin "1"
+      (uuid "96ca47ed-98cd-5b58-bbe1-97d0805dd13f"))
+    (instances
+      (project "v1.2"
+        (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/18edbff2-0e48-5529-a4ab-ec17a18fb709"
+          (reference "#PWR058")
+          (unit 1)))))
+  (text "Trips at 5.32 V: stops the converter and forces bypass.\nR93 and D26 keep it off until 5 V has fallen to about 2.4 V.\nSupplied through D27 before 5 V rises. If CMP_VCC is lost, D28 keeps it alive and the lost VREF trips it.\nIt cannot stop a shorted switch inside U1."
     (exclude_from_sim no)
     (at 271.78 247.65 0)
     (effects
       (font
         (size 1.27 1.27))
       (justify left bottom))
-    (uuid "a0f05490-f7bf-5052-9720-703031d9505f"))
+    (uuid "2f8b9d40-938e-560c-95e5-cb00cbd8fd94"))
   (symbol
     (lib_id "Comparator:LM2901")
     (at 157.48 53.34 0)
@@ -2984,7 +3023,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "LM2901"
+    (property "Value" "LM2901B"
       (at 158.75 59.69 0)
       (effects
         (font
@@ -3002,13 +3041,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7932"
+    (property "LCSC" "C22427890"
       (at 157.48 53.34 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "open-collector; + input = sense, - input = VREF"
+    (property "Note" "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV"
       (at 157.48 53.34 0)
       (effects
         (font
@@ -3360,7 +3399,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "LM2901"
+    (property "Value" "LM2901B"
       (at 158.75 113.03 0)
       (effects
         (font
@@ -3378,13 +3417,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7932"
+    (property "LCSC" "C22427890"
       (at 157.48 106.68 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "open-collector; + input = sense, - input = VREF"
+    (property "Note" "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV"
       (at 157.48 106.68 0)
       (effects
         (font
@@ -3736,7 +3775,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "LM2901"
+    (property "Value" "LM2901B"
       (at 158.75 166.37 0)
       (effects
         (font
@@ -3754,13 +3793,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7932"
+    (property "LCSC" "C22427890"
       (at 157.48 160.02 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "open-collector; + input = sense, - input = VREF"
+    (property "Note" "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV"
       (at 157.48 160.02 0)
       (effects
         (font
@@ -3952,7 +3991,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "BAT54"
+    (property "Value" "not fitted"
       (at 104.775 168.91 90)
       (effects
         (font
@@ -3970,13 +4009,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7502694"
+    (property "LCSC" ""
       (at 101.6 167.64 90)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "keeps the comparator input above -0.3 V"
+    (property "Note" "leave empty"
       (at 101.6 167.64 90)
       (effects
         (font
@@ -4166,7 +4205,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "LM2901"
+    (property "Value" "LM2901B"
       (at 158.75 219.71 0)
       (effects
         (font
@@ -4184,13 +4223,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7932"
+    (property "LCSC" "C22427890"
       (at 157.48 213.36 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "open-collector; + input = sense, - input = VREF"
+    (property "Note" "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV"
       (at 157.48 213.36 0)
       (effects
         (font
@@ -4221,7 +4260,7 @@
       (effects
         (font
           (size 1.27 1.27))))
-    (property "Value" "8.2k 1%"
+    (property "Value" "15k 0.1%"
       (at 48.26 208.026 90)
       (effects
         (font
@@ -4238,13 +4277,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C25981"
+    (property "LCSC" "C326733"
       (at 48.26 210.82 90)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "threshold about 4.64 V rising / 4.52 V falling"
+    (property "Note" "threshold about 4.86 V rising / 4.84 V falling"
       (at 48.26 210.82 90)
       (effects
         (font
@@ -4274,7 +4313,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "10k 1%"
+    (property "Value" "16k 0.1%"
       (at 68.58 222.25 0)
       (effects
         (font
@@ -4292,7 +4331,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C25804"
+    (property "LCSC" "C326732"
       (at 66.04 220.98 0)
       (effects
         (font
@@ -4382,7 +4421,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "BAT54"
+    (property "Value" "not fitted"
       (at 104.775 222.25 90)
       (effects
         (font
@@ -4400,13 +4439,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7502694"
+    (property "LCSC" ""
       (at 101.6 220.98 90)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "keeps the comparator input above -0.3 V"
+    (property "Note" "leave empty"
       (at 101.6 220.98 90)
       (effects
         (font
@@ -4435,7 +4474,7 @@
       (effects
         (font
           (size 1.27 1.27))))
-    (property "Value" "220k"
+    (property "Value" "2M 1%"
       (at 157.48 197.866 90)
       (effects
         (font
@@ -4452,7 +4491,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C22961"
+    (property "LCSC" "C22976"
       (at 157.48 200.66 90)
       (effects
         (font
@@ -4810,7 +4849,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "LM2901"
+    (property "Value" "LM2901B"
       (at 349.25 76.2 0)
       (effects
         (font
@@ -4828,13 +4867,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C7932"
+    (property "LCSC" "C22427890"
       (at 347.98 74.93 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "open-collector; + input = sense, - input = VREF"
+    (property "Note" "open-collector; + input = sense, - input = VREF. B version: 5.5 mV offset over temperature instead of 15 mV"
       (at 347.98 74.93 0)
       (effects
         (font
@@ -5138,7 +5177,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "11.3k 1%"
+    (property "Value" "16.9k 0.1%"
       (at 289.56 151.13 0)
       (effects
         (font
@@ -5156,13 +5195,13 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C22860"
+    (property "LCSC" "C861156"
       (at 287.02 149.86 0)
       (effects
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "trips at 5.33 V nominal, 5.20-5.46 V over tolerance; normal 5 V is at most 5.14 V, limit of the transceivers and the Pico 5.5 V"
+    (property "Note" "trips at 5.32 V nominal, 5.21-5.42 V over tolerance; normal 5 V is at most 5.10 V, limit of the transceivers and the Pico 5.5 V"
       (at 287.02 149.86 0)
       (effects
         (font
@@ -5192,7 +5231,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Value" "10k 1%"
+    (property "Value" "15k 0.1%"
       (at 289.56 166.37 0)
       (effects
         (font
@@ -5210,7 +5249,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C25804"
+    (property "LCSC" "C326733"
       (at 287.02 165.1 0)
       (effects
         (font
@@ -5270,7 +5309,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "Note" "0.5 us only: every microsecond of delay costs about 0.05-0.1 V of overshoot"
+    (property "Note" "0.8 us only: every microsecond of delay costs about 0.05-0.1 V of overshoot"
       (at 302.26 165.1 0)
       (effects
         (font
@@ -5516,7 +5555,7 @@
         (font
           (size 1.27 1.27))
         (justify left)))
-    (property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+    (property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
       (at 350.52 213.36 0)
       (effects
         (font
@@ -5528,7 +5567,7 @@
         (font
           (size 1.27 1.27))
         (hide yes)))
-    (property "LCSC" "C14663"
+    (property "LCSC" "C307331"
       (at 350.52 213.36 0)
       (effects
         (font
@@ -5654,6 +5693,60 @@
           (reference "D28")
           (unit 1)))))
   (symbol
+    (lib_id "Device:C")
+    (at 350.52 228.6 0)
+    (unit 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (uuid "6eb8d9a3-7623-51ed-867a-5026a9ac768f")
+    (property "Reference" "C44"
+      (at 353.06 227.33 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "100nF 50V"
+      (at 353.06 229.87 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+      (at 350.52 228.6 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "Datasheet" ""
+      (at 350.52 228.6 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "LCSC" "C307331"
+      (at 350.52 228.6 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "Note" ""
+      (at 350.52 228.6 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (pin "1"
+      (uuid "57af97d0-3faf-52ca-815e-43cef66162a2"))
+    (pin "2"
+      (uuid "4d6c6b53-99a9-59da-ba02-cfb12edc92b7"))
+    (instances
+      (project "v1.2"
+        (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/18edbff2-0e48-5529-a4ab-ec17a18fb709"
+          (reference "C44")
+          (unit 1)))))
+  (symbol
     (lib_id "power:PWR_FLAG")
     (at 367.03 204.47 0)
     (unit 1)
@@ -5704,6 +5797,60 @@
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/18edbff2-0e48-5529-a4ab-ec17a18fb709"
           (reference "#FLG05")
+          (unit 1)))))
+  (symbol
+    (lib_id "Device:C")
+    (at 332.74 170.18 0)
+    (unit 1)
+    (exclude_from_sim no)
+    (in_bom yes)
+    (on_board yes)
+    (dnp no)
+    (uuid "11d03909-c96b-5031-a1a5-4dc2e8c1d23b")
+    (property "Reference" "C45"
+      (at 335.28 168.91 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Value" "1nF 50V"
+      (at 335.28 171.45 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (justify left)))
+    (property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+      (at 332.74 170.18 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "Datasheet" ""
+      (at 332.74 170.18 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "LCSC" "C1523"
+      (at 332.74 170.18 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (property "Note" "keeps spikes off the reference: a false trip would stop the converter"
+      (at 332.74 170.18 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        (hide yes)))
+    (pin "1"
+      (uuid "a943e5f9-6f98-535e-aed9-649979cead96"))
+    (pin "2"
+      (uuid "6303afe3-14b5-53c7-afe4-81d4dad1716d"))
+    (instances
+      (project "v1.2"
+        (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/18edbff2-0e48-5529-a4ab-ec17a18fb709"
+          (reference "C45")
           (unit 1)))))
   (wire
     (pts
@@ -6548,7 +6695,7 @@
   (wire
     (pts
       (xy 325.12 151.13)
-      (xy 325.12 184.15))
+      (xy 325.12 163.83))
     (stroke
       (width 0)
       (type default))
@@ -6563,12 +6710,28 @@
     (uuid "27eed424-70e2-533a-93d8-05c2df8b49b4"))
   (wire
     (pts
+      (xy 325.12 163.83)
+      (xy 325.12 184.15))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "fffa8a49-08c5-5b5e-b7a6-6fe52325ba86"))
+  (wire
+    (pts
+      (xy 325.12 163.83)
+      (xy 332.74 163.83))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "61888efc-6b3f-573a-9da9-85d3da5babe1"))
+  (wire
+    (pts
       (xy 325.12 184.15)
       (xy 335.28 184.15))
     (stroke
       (width 0)
       (type default))
-    (uuid "fffa8a49-08c5-5b5e-b7a6-6fe52325ba86"))
+    (uuid "e627aa03-77ff-5df7-a42a-69b53148414c"))
   (wire
     (pts
       (xy 330.2 57.15)
@@ -6576,7 +6739,15 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "61888efc-6b3f-573a-9da9-85d3da5babe1"))
+    (uuid "7da014bf-d930-5edf-8b1b-18f8b3cb7f86"))
+  (wire
+    (pts
+      (xy 332.74 163.83)
+      (xy 332.74 166.37))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "b5cb4776-9b7a-5e30-99e1-5832c39c569f"))
   (wire
     (pts
       (xy 335.28 204.47)
@@ -6584,7 +6755,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "e627aa03-77ff-5df7-a42a-69b53148414c"))
+    (uuid "54123d5f-836b-574d-a5d7-8a8b0afa1282"))
   (wire
     (pts
       (xy 335.28 204.47)
@@ -6592,7 +6763,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "7da014bf-d930-5edf-8b1b-18f8b3cb7f86"))
+    (uuid "3a86eafa-6ac2-54fb-9c3d-72c568332ae5"))
   (wire
     (pts
       (xy 344.17 135.89)
@@ -6600,7 +6771,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "b5cb4776-9b7a-5e30-99e1-5832c39c569f"))
+    (uuid "a18dc364-61ae-5301-a9c3-c4de5afcd880"))
   (wire
     (pts
       (xy 345.44 57.15)
@@ -6608,7 +6779,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "54123d5f-836b-574d-a5d7-8a8b0afa1282"))
+    (uuid "f6486a23-4e26-54e3-8b8b-6a0c76ad138c"))
   (wire
     (pts
       (xy 345.44 57.15)
@@ -6616,7 +6787,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "3a86eafa-6ac2-54fb-9c3d-72c568332ae5"))
+    (uuid "4355c768-489a-5f9a-9b96-4a832b26f29f"))
   (wire
     (pts
       (xy 350.52 135.89)
@@ -6624,7 +6795,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "a18dc364-61ae-5301-a9c3-c4de5afcd880"))
+    (uuid "241aef69-5186-505d-acb6-78d2959886e9"))
   (wire
     (pts
       (xy 350.52 153.67)
@@ -6632,7 +6803,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "f6486a23-4e26-54e3-8b8b-6a0c76ad138c"))
+    (uuid "1ce3aa80-82c0-5f9c-a0b4-29f1d792e1f5"))
   (wire
     (pts
       (xy 350.52 186.69)
@@ -6640,7 +6811,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "4355c768-489a-5f9a-9b96-4a832b26f29f"))
+    (uuid "e88c612d-6f6a-5b9b-8bd6-262a2b5f3450"))
   (wire
     (pts
       (xy 350.52 204.47)
@@ -6648,7 +6819,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "241aef69-5186-505d-acb6-78d2959886e9"))
+    (uuid "8bbed056-84c4-555d-a581-bfe1f410f17a"))
   (wire
     (pts
       (xy 350.52 204.47)
@@ -6656,7 +6827,23 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "1ce3aa80-82c0-5f9c-a0b4-29f1d792e1f5"))
+    (uuid "44d87dc5-4432-5877-86c5-da109b0dc1d4"))
+  (wire
+    (pts
+      (xy 350.52 217.17)
+      (xy 350.52 220.98))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "8e3a085e-5938-53ea-b2d8-a9dc7d29c870"))
+  (wire
+    (pts
+      (xy 350.52 220.98)
+      (xy 350.52 224.79))
+    (stroke
+      (width 0)
+      (type default))
+    (uuid "fae44a1f-306c-5b35-add6-7a94eb2f80a5"))
   (wire
     (pts
       (xy 354.33 204.47)
@@ -6664,7 +6851,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "e88c612d-6f6a-5b9b-8bd6-262a2b5f3450"))
+    (uuid "39b3804e-ca33-558b-ae4b-a15d7f953e0c"))
   (wire
     (pts
       (xy 367.03 204.47)
@@ -6672,7 +6859,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "8bbed056-84c4-555d-a581-bfe1f410f17a"))
+    (uuid "20847908-9b62-5129-9da5-a9fc321f8b70"))
   (wire
     (pts
       (xy 372.11 135.89)
@@ -6680,7 +6867,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "44d87dc5-4432-5877-86c5-da109b0dc1d4"))
+    (uuid "0dee8233-3d83-548c-8b0b-2c09ee2a044e"))
   (wire
     (pts
       (xy 373.38 57.15)
@@ -6688,7 +6875,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "8e3a085e-5938-53ea-b2d8-a9dc7d29c870"))
+    (uuid "b5459dd2-6d42-5bb7-a75c-0027efc223dd"))
   (wire
     (pts
       (xy 373.38 71.12)
@@ -6696,7 +6883,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "fae44a1f-306c-5b35-add6-7a94eb2f80a5"))
+    (uuid "2c3a01cc-3ef4-56d7-b12f-8fd94b21dae4"))
   (wire
     (pts
       (xy 373.38 80.01)
@@ -6704,7 +6891,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "39b3804e-ca33-558b-ae4b-a15d7f953e0c"))
+    (uuid "30e6d936-ff31-59ce-8578-e5bf1c70eefe"))
   (wire
     (pts
       (xy 373.38 80.01)
@@ -6712,7 +6899,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "20847908-9b62-5129-9da5-a9fc321f8b70"))
+    (uuid "41898c4f-efb5-5d07-a426-adc360e4a132"))
   (wire
     (pts
       (xy 373.38 96.52)
@@ -6720,7 +6907,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "0dee8233-3d83-548c-8b0b-2c09ee2a044e"))
+    (uuid "2f260215-bc94-53fc-b462-9e8ad7671402"))
   (wire
     (pts
       (xy 373.38 204.47)
@@ -6728,7 +6915,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "b5459dd2-6d42-5bb7-a75c-0027efc223dd"))
+    (uuid "91cbcffe-a2ac-5609-a9a5-c45b4e7b9331"))
   (wire
     (pts
       (xy 378.46 135.89)
@@ -6736,7 +6923,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "2c3a01cc-3ef4-56d7-b12f-8fd94b21dae4"))
+    (uuid "08d86f96-3dd8-59c5-b42c-62d8cf824382"))
   (wire
     (pts
       (xy 378.46 153.67)
@@ -6744,7 +6931,7 @@
     (stroke
       (width 0)
       (type default))
-    (uuid "30e6d936-ff31-59ce-8578-e5bf1c70eefe"))
+    (uuid "a6ac357a-9f3c-5cef-af98-ecc862fd1535"))
   (junction
     (at 66.04 50.8)
     (diameter 0)
@@ -6915,6 +7102,11 @@
     (diameter 0)
     (color 0 0 0 0)
     (uuid "72df7dd1-97fa-5765-b770-86659ae0f775"))
+  (junction
+    (at 325.12 163.83)
+    (diameter 0)
+    (color 0 0 0 0)
+    (uuid "1cf6364d-b1f1-58a9-a1b4-f6a5942f2b2f"))
   (junction
     (at 345.44 57.15)
     (diameter 0)
@@ -7155,17 +7347,24 @@
         (font
           (size 1.27 1.27))
         (hide yes))))
+  (label "OV_MID"
+    (at 350.52 220.98 180)
+    (effects
+      (font
+        (size 1.27 1.27))
+      (justify right bottom))
+    (uuid "da681c00-3997-5515-891d-98e12814450e"))
   (label "CMP_VCC"
     (at 313.69 204.47 180)
     (effects
       (font
         (size 1.27 1.27))
       (justify right bottom))
-    (uuid "da681c00-3997-5515-891d-98e12814450e"))
+    (uuid "ecee74ac-ab88-582c-8cf6-8a69b6bf5c5d"))
   (label "OV_VCC"
     (at 354.33 204.47 0)
     (effects
       (font
         (size 1.27 1.27))
       (justify left bottom))
-    (uuid "ecee74ac-ab88-582c-8cf6-8a69b6bf5c5d")))
+    (uuid "a38a7f60-03e6-5163-93bb-6134bef00f8e")))

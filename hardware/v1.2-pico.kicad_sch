@@ -1650,8 +1650,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "41aa9bb4-4e16-5ea9-a6f0-5fb026630fe7")
-    (property "Reference" "#PWR082"
+    (uuid "84c427d4-2baf-57ac-8f2b-380ffc9f983d")
+    (property "Reference" "#PWR085"
       (at 132.08 120.65 0)
       (effects
         (font
@@ -1675,11 +1675,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "dc3be59f-4ea7-5d7d-afab-18154858871b"))
+      (uuid "6a3c7d5c-13b0-5a99-8c5c-ada1628888cd"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR082")
+          (reference "#PWR085")
           (unit 1)))))
   (symbol
     (lib_id "power:+5V")
@@ -1689,8 +1689,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "45c775a5-5cc7-542b-b2fe-270685231cf3")
-    (property "Reference" "#PWR083"
+    (uuid "efaac567-85a2-5549-8b46-bfee96cf34ce")
+    (property "Reference" "#PWR086"
       (at 152.4 99.06 0)
       (effects
         (font
@@ -1714,11 +1714,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "687d28a0-1614-5a71-a716-cf22529ad2f1"))
+      (uuid "acb57e82-a7b5-59b8-842e-e0139f4b7895"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR083")
+          (reference "#PWR086")
           (unit 1)))))
   (symbol
     (lib_id "power:+3V3")
@@ -1728,8 +1728,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "a4d1acdc-467d-5c57-b5c8-70bec7a0c9dd")
-    (property "Reference" "#PWR084"
+    (uuid "9420485d-dfe3-5c46-93e7-3ab4f1071931")
+    (property "Reference" "#PWR087"
       (at 203.2 99.06 0)
       (effects
         (font
@@ -1753,11 +1753,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "33eb3199-75a2-5d5b-ab8a-e9f750f8980b"))
+      (uuid "3fa92c3e-a38a-5edb-b54b-b9c72630c9fb"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR084")
+          (reference "#PWR087")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1767,8 +1767,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "84c427d4-2baf-57ac-8f2b-380ffc9f983d")
-    (property "Reference" "#PWR085"
+    (uuid "085278c7-39ab-5e62-a793-8ffbffc8bbba")
+    (property "Reference" "#PWR088"
       (at 233.68 111.76 0)
       (effects
         (font
@@ -1792,11 +1792,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "6a3c7d5c-13b0-5a99-8c5c-ada1628888cd"))
+      (uuid "856fc277-fa19-5a47-8c0e-d9a4390a9660"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR085")
+          (reference "#PWR088")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1806,8 +1806,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "efaac567-85a2-5549-8b46-bfee96cf34ce")
-    (property "Reference" "#PWR086"
+    (uuid "b839720d-7ddd-507d-8c3a-0c5bf9cc6da4")
+    (property "Reference" "#PWR089"
       (at 190.5 181.61 0)
       (effects
         (font
@@ -1831,11 +1831,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "acb57e82-a7b5-59b8-842e-e0139f4b7895"))
+      (uuid "57d4db07-8419-5b32-a347-00bf24fef945"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR086")
+          (reference "#PWR089")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1845,8 +1845,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "9420485d-dfe3-5c46-93e7-3ab4f1071931")
-    (property "Reference" "#PWR087"
+    (uuid "39d00315-3ad1-56fc-9cd8-d684ad510b97")
+    (property "Reference" "#PWR090"
       (at 218.44 172.72 0)
       (effects
         (font
@@ -1870,11 +1870,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "3fa92c3e-a38a-5edb-b54b-b9c72630c9fb"))
+      (uuid "6e59db6f-d230-5300-94eb-91ebf7581951"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR087")
+          (reference "#PWR090")
           (unit 1)))))
   (symbol
     (lib_id "power:GND")
@@ -1884,8 +1884,8 @@
     (in_bom yes)
     (on_board yes)
     (dnp no)
-    (uuid "085278c7-39ab-5e62-a793-8ffbffc8bbba")
-    (property "Reference" "#PWR088"
+    (uuid "1ce91468-bec8-54de-8b98-01a4bb638861")
+    (property "Reference" "#PWR091"
       (at 299.72 156.21 0)
       (effects
         (font
@@ -1909,11 +1909,11 @@
           (size 1.27 1.27))
         (hide yes)))
     (pin "1"
-      (uuid "856fc277-fa19-5a47-8c0e-d9a4390a9660"))
+      (uuid "833cdf56-9c87-5c59-9405-6db8f50cd951"))
     (instances
       (project "v1.2"
         (path "/7e3f60cf-57b6-55f7-89a4-1832414a0b5f/3dd95ed9-1a2f-5a6c-b54d-3c588ac1f66d"
-          (reference "#PWR088")
+          (reference "#PWR091")
           (unit 1)))))
   (text "The Pico sits in two 1x20 sockets. GPIO numbers match smnogar/pico-flexray (branch fix-dropouts).\nD6 feeds the Pico from the board's 5 V. With only USB connected, D6 blocks, so the 5 V rail stays off\nand the relays stay in bypass."
     (exclude_from_sim no)
