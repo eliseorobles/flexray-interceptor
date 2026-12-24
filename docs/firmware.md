@@ -38,9 +38,14 @@ PICO_FLEXRAY_DIR=/path/to/smnogar/pico-flexray python3 scripts/check.py
 1. **Start kicking first.** Make one falling edge on GPIO 15 as the very first action in `main()`, without conditions, then one every 96 ms counted from it. After a watchdog reset the first kick must come within about 116 ms, boot time included. It has no earliest time, so do not wait. Next, set all TXEN high, all requests low and `STBN` high: with `STBN` low the receivers are off, and RXD shows a wake flag instead of the bus. After a reset by the *internal* watchdog the external one keeps counting from the last kick, so a second reset usually follows. It is harmless as long as the board stays in bypass.
 2. **Kick only when alive.** Send a kick only if the main loop and core 1 have both reported since the last one. A supply fault should drop the requests, not stop the kicks.
 3. **Use the internal watchdog too,** with a timeout of about 10 to 20 ms. Remove the periodic UART statistics of `pico-flexray` and the long waits at its start first: they block for longer than that.
-4. **Start in bypass.** Split a link only with `HWOK` stable, both 12 V inputs OK, `WD_SET1` high, the ignition on and the car standing still.
+4. **Start in bypass.** Split a link only with `HWOK` stable, both 12 V inputs OK, `WD_SET1` high, the ignition on and the car standing still. **Keep checking them:** let go (rule 6) as soon as `WD_SET1` goes low, because the watchdog is then switched off, or when `HWOK` is lost or the ignition goes off.
 5. **Give the relay time.** Keep the transmitters idle for at least 10 ms after *both* the relay request and `BGE_REQ` are high. The relay does not move before that, so the wait in `pico-flexray` between the two does nothing here.
-6. **Let go on any doubt.** Drop all requests when `HWOK` is lost, or when one side of a split link receives nothing valid for more than two FlexRay cycles (start with 15 ms for a 5 ms cycle). Stay in bypass until a restart.
+6. **Let go with everything at once.** To end a split, drop `BGE_REQ` and both relay requests with one register write, also when only one link should go back to bypass.
+   - **Why:** a solder bridge between U11 pins 8 and 9 that comes while link 2 is split keeps link 2 split as long as `BGE_REQ` is on, and `COIL_SENSE` cannot show it while link 1 is split.
+   - **To split the other link again,** rule 4 applies, so the car has to stand still. Letting go of one link while driving therefore ends the function on both.
+   - **Prove the bypass twice** (rule 7): when everything is off, and once more after the other link has been split. A request that is stuck high, for example by a bridge at U11 pins 4-5 or 9-10, looks healthy while `BGE_REQ` is off, and splits its link again together with the other one. If that happens: everything off, and no split until the power has been off.
+   - **On any doubt let go as well,** and stay in bypass until the power has been off. Let go when `HWOK` is lost, or when one side of a split link receives no *valid* frame for more than two FlexRay cycles (start with 15 ms for a 5 ms cycle). Valid means that the header CRC and the frame CRC are both right.
+   - **Let go sooner when frames arrive damaged** (start with three in a row on one link). A relay that falls back during a split, for example through a broken coil wire, joins both sides while the board is still sending. The board then destroys the traffic of the whole bus. `HWOK` does not react, and `COIL_SENSE` stays high if the other link is split. Only the firmware can stop this. Noise is not silence, so a check for silence alone misses it.
 7. **Prove the relay state from the traffic.** Both sides carry the same frames before a request and different ones after it. If not, do not forward, and report a fault.
 8. **Test at every start,** with the transmitters idle and the car standing still:
    - With no request, `COIL_SENSE` must be low. High means a shorted Q4 or Q5.
@@ -68,7 +73,7 @@ With JP1 open, a hung Pico is not reset and keeps its requests high. `WDO` goes 
 
 Put the cap on JP2 (`LISTEN`). `HWOK` then stays low, whatever the firmware does. Before you connect a bus, pass the cap test in [step 4](bring-up.md#4-supply-monitors).
 
-`pico-flexray` needs these changes in `src/main.c`. They follow a proposal by GitHub user 2extrapickles. **Compiled** against `smnogar/pico-flexray`, branch `fix-dropouts`, commit `4f3256b`, with Pico SDK 2.2.0. **Never run on a board.**
+`pico-flexray` needs these changes in `src/main.c`, and one more below. Changes 1 to 4 follow a proposal by GitHub user 2extrapickles, and so does the idea of change 5. **Compiled** against `smnogar/pico-flexray`, branch `fix-dropouts`, commit `4f3256b`, with Pico SDK 2.2.0. **Never run on a board.**
 
 ```c
 /* 1. Above main(). Kicks even if the main loop hangs: only for a board that never splits a link. */
@@ -91,6 +96,16 @@ gpio_put(BGE_PIN, 0);
 /* 4. Directly after setup_forwarder_with_injector(...): in bypass FR1 and FR2 hear the same wire */
 gpio_set_inover(RXD_FR_2_PIN, GPIO_OVERRIDE_HIGH);
 ```
+
+And one line in `src/flexray_bss_streamer.pio`, in `flexray_bss_streamer_program_init()`:
+
+```c
+/* 5. Directly after pio_gpio_init(pio, tx_en_pin), which clears it: TXEN of all four transceivers stays high */
+gpio_set_outover(tx_en_pin, GPIO_OVERRIDE_HIGH);
+```
+
+- **Also turn the text output off** with `pico_enable_stdio_uart(<target> 0)` in `CMakeLists.txt`. Otherwise it is printed on GPIO 0, the CAN transmitter.
+- Without change 5 the firmware still tries to forward what it hears. The cap stops that, but one fault, such as `RELAY_1` stuck high, would let the board send onto the car's bus. Do not put the line in `main()` after `setup_forwarder_with_injector(...)`: core 1 controls `TXEN` from about 0.5 s before that, while `TXD` is not set up yet.
 
 - Only link 1 (J1) is reported over USB. Put the bus that you want to record there.
 - Only FlexRay channel A is accepted. For channel B, change the start value of the frame CRC in `flexray_frame.c` from `0xFEDCBA` to `0xABCDEF`.

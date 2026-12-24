@@ -86,13 +86,16 @@ Each coil has two switches, on opposite sides:
 
 With both switches on the same side, a coil wire that touches ground would hold the link split past all of them. The open-drain gates can only pull a switch on through their own ground pin, so a gate chip that loses its supply or ground leaves the relay off. The Pico reads on GPIO 19 whether an upper switch is on.
 
-`scripts/fault_sim.py` solves the coil circuit for 230 single faults: every open pin, shorts between the pins of small parts and between neighbouring pins of the gate chips, every net shorted to ground, 5 V or 3.3 V, and every stuck gate. Each fault is tried from a dead board and from two split links. In 25 of them a relay stays on in some situation where it should be off, always for one of three reasons:
+`scripts/fault_sim.py` solves the coil circuit for 230 single faults: every open pin, shorts between the pins of small parts and between neighbouring pins of the gate chips, every net shorted to ground, 5 V or 3.3 V, and every stuck gate. Each fault is tried from a dead board, from two split links, and as a fault that appears while both links are split. In 26 of them a relay stays on in some situation where it should be off, always for one of four reasons:
 
 - `HWOK` itself is stuck high
 - one of the three inputs of `HWOK` is blind, so that one kind of fault goes unnoticed
-- a relay request is itself stuck high while the other link is in use
+- a relay request is itself stuck high while `BGE_REQ` is still on
+- a solder bridge between U11 pins 8 and 9, which comes while link 2 is split, keeps its request high until `BGE_REQ` is dropped too
 
-It is a simple DC model and says nothing about timing. A welded relay contact is outside it. With `--pairs` it shorts every net to every other, also those that never come near each other. Then 93 of 606 faults remain without such a reason. On the board, the closest solder pads of any such pair lie 1.15 mm apart.
+In 42 faults the opposite happens: a relay falls back during a split while its transmitters stay on. Only the [firmware](firmware.md#rules) can stop that (rule 6).
+
+It is a simple DC model and says nothing about timing. A welded relay contact is outside it. With `--pairs` it shorts every net to every other, also those that never come near each other. Then 110 of 606 faults remain without such a reason, 28 of them because the calculation did not settle. On the board, the closest solder pads of any such pair lie 0.95 mm apart: U10 pins 3 and 4, opposite each other. If they were bridged while `HWOK` is high, it would hide a low 12 V rail, also for a later split, and delay the bypass after an overvoltage trip. The watchdog, the 5 V monitor and the cap on JP2 would still work.
 
 ## Supervision
 
@@ -116,7 +119,7 @@ The hardware needs one working input. The firmware should require both before it
 
 **USB only.** The watchdog's `SET1` pin comes from the 5 V rail. Without 12 V the watchdog is off, so flashing and bench work do not end in a reset loop. `SET1` is read back on GPIO 7, because an open resistor there would otherwise disable the watchdog silently.
 
-**Listen-only.** A cap on the header JP2 forces `HWOK` low. The board can then receive but not transmit or split a link.
+**Listen-only.** A cap on the header JP2 forces `HWOK` low. The board can then receive but not transmit or split a link. One stuck gate can defeat the first part, so the [listening firmware](firmware.md#listening-only) also locks the transmitters.
 
 **Pull-downs.** The request lines use 4.7 k, not 100 k, because of RP2350 erratum E9: a released pin can stay near 2.2 V against a weak pull-down.
 

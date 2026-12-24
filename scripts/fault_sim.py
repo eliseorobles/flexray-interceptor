@@ -10,6 +10,10 @@ In each of these situations a relay has to be released:
   wdo, rail, v5   everything requested, but this input of HWOK has gone low (watchdog, 12 V, 5 V)
   idle            nothing requested, all supplies good
   other1, other2  only the other link is requested and split
+  bge             only BGE_REQ is left, both relay requests are gone
+Dropping BGE_REQ alone is not a situation here: it opens only the lower switch of each coil, so one fault can defeat it.
+Each fault is there from power-up, or it appears while both links are split: a bridge from a gate's output to its own
+input only latches in the second case.
 
 A coil counts as released below 0.5 V, Omron's guaranteed release voltage (10 % of 5 V).
 known() names the faults that are accepted, each with its reason; everything else is reported.
@@ -231,7 +235,8 @@ ALL = dict(WDO=1, RAIL_OK=1, V5_OK=1, BGE_REQ=1, RELAY_REQ_1=1, RELAY_REQ_2=1)
 CASES = {"wdo": ({**ALL, "WDO": 0}, ("K1", "K2")), "rail": ({**ALL, "RAIL_OK": 0}, ("K1", "K2")),
          "v5": ({**ALL, "V5_OK": 0}, ("K1", "K2")),
          "idle": ({**ALL, "BGE_REQ": 0, "RELAY_REQ_1": 0, "RELAY_REQ_2": 0}, ("K1", "K2")),
-         "other1": ({**ALL, "RELAY_REQ_1": 0}, ("K1",)), "other2": ({**ALL, "RELAY_REQ_2": 0}, ("K2",))}
+         "other1": ({**ALL, "RELAY_REQ_1": 0}, ("K1",)), "other2": ({**ALL, "RELAY_REQ_2": 0}, ("K2",)),
+         "bge": ({**ALL, "RELAY_REQ_1": 0, "RELAY_REQ_2": 0}, ("K1", "K2"))}
 MONITOR = {"wdo": ("WDO", "1"), "rail": ("RAIL_OK", "3"), "v5": ("V5_OK", "6")}  # case: signal and its pin on U10
 
 
@@ -244,10 +249,11 @@ def known(case, f):
             return "one input of HWOK is blind" + (" (and a hung Pico is not reset)" if case == "wdo" and f[0] == "short" else "")
         if f[0] == "short" and "HWOK" in nets and nets & high or f in (("stuck", "U10", "4", True), ("open", "U10", "2")):
             return "HWOK itself is stuck high"
-    if case.startswith("other"):
-        link = case[-1]
+    for link in "12" if case == "bge" else case[-1] if case.startswith("other") else "":
         if f[0] == "short" and nets & {f"RELAY_REQ_{link}", f"RELAY_RQ_{link}"} and nets & (high | {"BGE", "HWOK"}):
-            return "the request itself is stuck high while the other link is in use"
+            return "the request itself is stuck high while BGE_REQ is still on"
+        if f[0] == "short" and link == "2" and nets == {"RELAY_2", "RELAY_RQ_2"}:  # link 1 has no such neighbours
+            return "a bridge at U11 pins 8-9 that came while the link was split keeps the request high until BGE_REQ is dropped too"
     return None
 
 
@@ -272,14 +278,34 @@ def judge(f):
     global floating
     UNSETTLED.clear()
     bad = set()
-    for case, (want, coils) in CASES.items():
-        for floating in ((False, True) if f[0] == "open" else (False,)):
-            # twice: from a dead board, and from "both links split", because a bridge across a gate can latch
-            solve(ALL, f)
-            split = solve.last
-            r = [solve(want, f), solve(want, f, split)]
+    for floating in ((False, True) if f[0] == "open" else (False,)):
+        # three starts: a dead board, "both links split" with the fault there from the beginning, and a healthy board with
+        # both links split on which the fault then appears. A bridge across a gate can latch in one and not in another.
+        solve(ALL, f)
+        split = solve.last
+        solve(ALL, ("none",))
+        solve(ALL, f, solve.last)
+        late = solve.last
+        for case, (want, coils) in CASES.items():
+            r = [solve(want, f), solve(want, f, split), solve(want, f, late)]
             bad |= {(case, f, c) for c in coils if max(abs(x[c]) for x in r) >= RELEASE}
     return bad, list(UNSETTLED)
+
+
+def falls_back():
+    """Faults that let a relay drop out while both links are split, although its transmitters stay enabled.
+
+    The opposite of a held relay: the sides are joined and the board goes on sending. Nothing in the hardware reacts, and
+    COIL_SENSE stays high because it is shared by both links. The firmware has to see it in the traffic (rule 6)."""
+    global floating
+    found = set()
+    for f in sorted(set(faults()), key=str):
+        for floating in ((False, True) if f[0] == "open" else (False,)):
+            solve(ALL, ("none",))
+            r = solve(ALL, f, solve.last)
+            volts = solve.last[0]
+            found |= {f for n in "12" if abs(r[f"K{n}"]) < RELEASE and volts[f"RELAY_{n}"] > 2.0}
+    return found
 
 
 if __name__ == "__main__":
@@ -288,6 +314,7 @@ if __name__ == "__main__":
         print(f"HELD  {coil}  {case:6}  {' '.join(map(str, f)):32} {known(case, f) or '*** NOT EXPLAINED ***'}")
     held = {f for _c, f, _k in bad}
     new = {f for c, f, _k in bad if not known(c, f)}
+    print(f"{len(falls_back())} single faults let a relay fall back with its transmitters on: only the firmware can stop that")
     print(f"cases that did not settle: {len(UNSETTLED)} {UNSETTLED[:4]}")
     print(f"{n} single faults, {len(held)} hold a relay in some situation, {len(new)} of them without an accepted reason")
     sys.exit(1 if new or UNSETTLED or n < 150 else 0)

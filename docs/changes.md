@@ -28,6 +28,20 @@ Please [open an issue](https://github.com/erfanatg/flexray-interceptor/issues/ne
 
 Known and accepted for this version, so no need to report: no extra ESD parts on the CAN lines (they only pass through, or end at a transceiver with its own protection), no common-mode chokes, the inductor saturating below the converter's current limit.
 
+## After draft 6: scripts and texts only
+
+The board, the parts and the order files are those of `v1.2-draft6`.
+
+| Problem | Now | Checked by |
+| --- | --- | --- |
+| `fault_sim.py` put every fault in before the relays pulled in. It missed a solder bridge between U11 pins 8 and 9 that comes while link 2 is split | It also adds each fault to two split links. The bridge is listed as a [known weakness](safety.md#known-weaknesses), and [firmware rule 6](firmware.md#rules) releases it | The script failed on it before it was listed |
+| The listening firmware left the transmit engine running behind the cap | One more line locks `TXEN` high | Compiled, not run |
+| The text on D23 did not say that a suppressed load dump can be enough to destroy it, also with nothing in J5 | It does now | Calculation |
+| Firmware rule 6 proved the bypass only while everything was off. A stuck request then looks healthy | Prove it again after the other link has been split | Simulation |
+| Nothing said what happens when a relay falls back during a split: the board goes on sending onto a joined bus | Known weakness 2, firmware rule 6: let go when frames arrive damaged. `fault_sim.py` counts these faults | Simulation. The effect on a bus is not tested |
+
+The first point and the need for the second were found by GitHub user 2extrapickles, among others. The third was found by a reviewer of draft 6 too.
+
 ## Draft 6, compared with draft 5
 
 | Problem in draft 5 | Now | Checked by |

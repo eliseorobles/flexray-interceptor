@@ -29,6 +29,7 @@ The files in [`hardware/fab/`](../hardware/fab) are made for JLCPCB, but the Ger
 - Write in the order notes: "J5: please solder all four shell tabs." They get no solder paste, and the plug pulls on them.
 - JLCPCB's "Economic" assembly drills two or three 1.152 mm tooling holes into the board. Write in the order notes: "Tooling holes only at (10, 4), (94, 90) or (92, 97) mm from the top left corner. Not in the top right corner." Those points have only ground around them on all four layers. Choose "Confirm production file" and look for the holes. "Standard" uses edge rails instead.
 - Do not accept substitutes for U1 (LMR51635**X**F, 400 kHz) or the fuses (slow blow).
+- **Reserve U1 and U3 to U6 first.** On 2026-12-24 JLCPCB had 46 of U1 left, and DigiKey listed the TJA1082TT with a last time buy on 2026-12-26. No replacement has been tested for either.
 - Test points, JP1 and mounting holes are not assembled.
 
 ## Check the placement preview

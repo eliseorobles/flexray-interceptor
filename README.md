@@ -43,7 +43,7 @@ The firmware can only *ask* for a split link. Separate logic decides:
 - `RELAY_n = firmware request AND BGE` enables the transmitters of link *n* and the lower switch of its relay
 - `firmware request AND HWOK`, made by a separate chip, closes the upper switch of the relay
 
-A relay moves only with both switches closed. They sit on opposite sides of the coil, so one shorted transistor, coil wire or gate cannot hold a link split.
+A relay moves only with both switches closed. They sit on opposite sides of the coil, so one shorted transistor or coil wire cannot hold a link split. A few other single faults can, see [known weaknesses](docs/safety.md#known-weaknesses).
 
 Without power, the relay contacts join the two sides directly, and the board adds no termination to the bus.
 
