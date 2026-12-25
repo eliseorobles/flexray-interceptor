@@ -58,7 +58,7 @@ typedef enum {
     SC_NOT_PROVEN,   /* the traffic did not show the state of a relay in time */
     /* Always latched, until the power has been off. */
     SC_COIL,          /* COIL_SENSE does not fit the requests */
-    SC_SILENT,        /* no valid frame from one side */
+    SC_SILENT,        /* no valid frame from one side, or only late or incomplete reports */
     SC_DAMAGED,       /* damaged frames in a row */
     SC_LINE_LOW,      /* the bus hangs low */
     SC_STILL_JOINED,  /* split requested, but both sides carry the same frames */
@@ -127,7 +127,7 @@ typedef struct {
     int16_t chip_temp;   /* 0.1 degrees C */
     const sc_event *events; /* everything that was received since the last step */
     uint32_t n_events;
-    bool events_lost;       /* the queue was full, so events are missing */
+    bool events_lost;       /* the queue was full, so events are missing. What did arrive then counts as no sign of life */
 } sc_inputs;
 
 typedef enum { SC_BYPASS, SC_TESTING, SC_SPLITTING, SC_FORWARDING, SC_FAULT } sc_mode;
@@ -156,7 +156,8 @@ enum { SC_LOG = 8, SC_WAITING = 128 };
 
 /* Everything below is private to safety_core.c, except log and log_count. */
 typedef struct {
-    bool split, proven, transmit, stuck;
+    bool split, proven, transmit;
+    bool stuck, damaged, silent; /* seen since the last request. A good frame in the same step does not hide them */
     uint64_t watch;          /* frames that ended earlier say nothing about the present state of the relay */
     uint64_t window;         /* start of the present window of the proof, never before watch */
     uint32_t both, alone[2]; /* frames in this window: on both sides, on this side only */
@@ -172,7 +173,7 @@ typedef struct {
     sc_link link[SC_LINKS];
     uint64_t now, last_kick, changed, coil_changed, good_since, watchdog_since;
     uint64_t alive_at[2];
-    bool alive[2];
+    bool alive[2], events_lost;
     bool good, hot, verified, hwok_fell;
     uint8_t requests, keep, test_step;
     uint32_t faults;

@@ -33,19 +33,21 @@ static uint32_t receive(sc_event *events, uint32_t space, bool *lost)
 /* Speed 0 from a wheel speed frame of this car, with a right CRC and not older than a few cycles. Everything else: false. */
 static bool standing_still(void) { return false; }
 
-/* sc_outputs.keep in flash. The scratch registers are no good: a reset through RUN erases them (RP2350 datasheet, table 560). */
+/* sc_outputs.keep in flash. The scratch registers are no good: a reset through RUN erases them (RP2350 datasheet, table 560).
+ * Erasing a sector takes longer than the internal watchdog waits, and nothing runs from flash meanwhile. So erase before
+ * watchdog_enable() and before core 1 starts, and only append a byte in keep(). Measure how long that takes. */
 static uint8_t kept(void) { return SC_KEEP_NOTHING; }
 static void keep(uint8_t value) { (void)value; }
 
 /* ---- */
 
-static volatile bool core1_reported;
+static volatile uint32_t core1_reports; /* counts up. A flag that core 0 clears could lose a report */
 
 static void core1(void)
 {
     /* The forwarder would run here. It has to report by a timer of its own: a sleeping bus gives no interrupts. */
     for (;;) {
-        core1_reported = true;
+        core1_reports++; /* only core 1 writes it */
         sleep_ms(1);
     }
 }
@@ -66,9 +68,11 @@ static void hold_txen(unsigned link, bool hold)
 
 static sc_start start_cause(void)
 {
-    /* Not tried yet: does a plain power-on leave HAD_RUN_LOW clear, and does the watchdog leave HAD_POR clear? */
+    /* Not tried yet: does a plain power-on leave HAD_RUN_LOW and HAD_BOR clear, and does the watchdog leave HAD_POR clear? */
     const uint32_t cause = powman_hw->chip_reset;
-    if (cause & (POWMAN_CHIP_RESET_HAD_POR_BITS | POWMAN_CHIP_RESET_HAD_BOR_BITS))
+    if (cause & POWMAN_CHIP_RESET_HAD_BOR_BITS)
+        return SC_START_OTHER; /* a dip of the supply is no power-off: it must not clear a fault */
+    if (cause & POWMAN_CHIP_RESET_HAD_POR_BITS)
         return watchdog_caused_reboot() ? SC_START_OTHER : SC_START_POWER_ON;
     return cause & POWMAN_CHIP_RESET_HAD_RUN_LOW_BITS && !watchdog_caused_reboot() ? SC_START_RUN_PIN : SC_START_OTHER;
 }
@@ -117,6 +121,7 @@ int main(void)
     static sc_state core;
     sc_init(&core, &SETTINGS, first_kick, start_cause(), kept());
     uint8_t stored = kept();
+    uint32_t seen = 0;
 
     multicore_launch_core1(core1);
     watchdog_enable(15, true); /* rule 3 */
@@ -134,8 +139,9 @@ int main(void)
         in.coil_sense = pins >> COIL_SENSE & 1u;
         in.standing_still = standing_still();
         in.chip_temp = chip_temperature();
-        in.core1_alive = core1_reported;
-        core1_reported = false;
+        const uint32_t reports = core1_reports;
+        in.core1_alive = reports != seen;
+        seen = reports;
         in.wish[0] = true;
 
         const sc_outputs out = sc_step(&core, time_us_64(), &in);

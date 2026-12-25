@@ -1,7 +1,8 @@
 /* Rule 9 of docs/firmware.md: check range, rate and freshness of every command on the board itself.
  *
  * One cc_state per value that is changed. The unit is up to the caller. There are no limits for any car in here, and no frame:
- * the caller has to know both. If the answer is not CC_OK, send the car's own frame unchanged. */
+ * the caller has to know both. Call cc_check() once for each frame that could be changed, with the newest command. If the answer
+ * is not CC_OK, send the car's own frame unchanged. The next command then has to begin at the car's own value again. */
 #ifndef COMMAND_CHECK_H
 #define COMMAND_CHECK_H
 
@@ -28,7 +29,8 @@ typedef enum {
 
 typedef struct {
     cc_limits limits;
-    bool active;        /* a command was used, and not too long ago */
+    bool used;          /* a command was used at used_at */
+    bool active;        /* it is what was sent last, and not too long ago */
     int32_t value;      /* the last one that was used */
     uint64_t used_at, received;
 } cc_state;
@@ -36,7 +38,7 @@ typedef struct {
 void cc_init(cc_state *c, const cc_limits *limits);
 
 /* transmit: sc_outputs.transmit of this link. received: when the command arrived from the host. value: the command.
- * from_car: the value in the car's own frame. After a start or a pause the first command has to begin there. */
+ * from_car: the value in the car's own frame. After a start, a pause or a refused command the next one has to begin there. */
 cc_result cc_check(cc_state *c, uint64_t now, bool transmit, uint64_t received, int32_t value, int32_t from_car);
 
 #endif

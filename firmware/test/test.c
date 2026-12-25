@@ -577,12 +577,125 @@ static void rule7_unclear_traffic_ends_the_split(void)
     rig_init(&r, 0);
     r.in.wish[0] = true;
     rig_until(&r, SC_SPLITTING);
-    r.in.events_lost = true; /* both sides are alive, but the reports have holes */
-    for (int i = 0; i < 27; i++)
+    r.in.events_lost = true; /* frames from both sides, but the reports have holes, so none of them counts */
+    for (int i = 0; i < 25; i++)
         rig_step(&r, 1000);
+    CHECK(r.out.mode == SC_SPLITTING); /* 25.000 ms: 10 + 15 */
+    rig_step(&r, 1);
+    CHECK(r.out.requests == 0 && latched(&r.core, SC_NOT_PROVEN));
+
+    rig_init(&r, 0);
+    r.in.wish[0] = true;
+    rig_until(&r, SC_SPLITTING);
+    for (int i = 0; i < 27; i++) {
+        if (i % 3 == 0) /* both sides are alive, but the window of the proof starts again and again */
+            rig_event(&r, 0, SC_CAR, SC_FRAME_DAMAGED, 0);
+        rig_step(&r, 1000);
+    }
     CHECK(r.out.mode == SC_SPLITTING); /* 27.000 ms: 10 + 15 + 2 */
     rig_step(&r, 1);
     CHECK(r.out.requests == 0 && latched(&r.core, SC_NOT_PROVEN));
+}
+
+static void rule7_old_proof_is_not_kept(void)
+{
+    /* Everything is ready for a split, but from now on the reports of the joined links are late, incomplete or damaged */
+    for (int what = 0; what < 4; what++) {
+        rig r;
+        rig_init(&r, 0);
+        rig_run(&r, 1500000);
+        CHECK(r.out.mode == SC_BYPASS && r.out.missing == 0);
+        r.in.events_lost = what == 0;
+        r.age = what == 1 ? SC_LATE_US + 1 : 0;
+        r.no_traffic = what == 2;
+        for (int i = 0; i < 1000; i++) {
+            r.in.wish[0] = i > 0;
+            if (what == 2)
+                rig_event(&r, 0, SC_CAR, SC_FRAME_DAMAGED, 0);
+            if (what == 3) /* frames in every second step, and in between nothing but the word that some were lost */
+                r.no_traffic = r.in.events_lost = i % 2 == 0;
+            rig_step(&r, 1000);
+            CHECK(r.out.requests == 0 && (r.out.missing & SC_NEEDS_TRAFFIC));
+        }
+    }
+}
+
+static void rule6_reports_that_prove_nothing(void)
+{
+    /* The relay falls back while the board forwards, and both sides hear the same frames again. The reports are late or incomplete,
+     * so no twin can be found. They must not count as a sign of life either. */
+    for (int what = 0; what < 2; what++) {
+        rig r;
+        rig_forwarding(&r);
+        r.no_traffic = true;
+        r.age = what ? 0 : SC_LATE_US + 1;
+        r.in.events_lost = what;
+        int ms = 0;
+        for (; r.out.requests; ms++) {
+            CHECK(ms < 17);
+            for (unsigned side = 0; side < 2; side++)
+                rig_event(&r, 0, side, SC_FRAME_VALID, (uint32_t)(5000 + ms));
+            rig_bare(&r, 1000);
+        }
+        CHECK(latched(&r.core, SC_SILENT));
+    }
+
+    /* So many frames that the list of those that wait for their twin is full, when the same frame comes on both sides */
+    rig r;
+    rig_forwarding(&r);
+    r.no_traffic = true;
+    uint32_t frame = 1000;
+    for (int i = 0; r.out.requests; i++) {
+        CHECK(i < 170); /* 17 ms */
+        for (int k = 0; k < 30; k++)
+            rig_event(&r, 0, SC_CAR, SC_FRAME_VALID, frame++);
+        if (r.core.link[0].n_waiting >= SC_WAITING - 30)
+            for (unsigned side = 0; side < 2; side++)
+                rig_event(&r, 0, side, SC_FRAME_VALID, frame);
+        frame++;
+        rig_bare(&r, 100);
+    }
+    CHECK(latched(&r.core, SC_SILENT));
+
+    static board b;
+    board_init(&b);
+    b.wish[0] = true;
+    CHECK(board_run_until_forwarding(&b, 1));
+    b.report_age = 2500;
+    b.coil_open[0] = true;
+    board_run(&b, 25000);
+    CHECK(b.out.requests == 0 && b.core.faults && !board_link_open(&b, 0));
+}
+
+static void rule6_one_step_hides_nothing(void)
+{
+    /* Three damaged frames and a good one in the same step */
+    for (unsigned side = 0; side < 2; side++) {
+        rig r;
+        rig_forwarding(&r);
+        for (int i = 0; i < 3; i++)
+            rig_event(&r, 0, side, SC_FRAME_DAMAGED, 0);
+        rig_step(&r, 1000);
+        CHECK(r.out.requests == 0 && latched(&r.core, SC_DAMAGED));
+    }
+    /* A side that was silent for too long and comes back in the very step that would have noticed it */
+    for (int late = 0; late < 2; late++) {
+        rig r;
+        rig_forwarding(&r);
+        r.quiet[0][SC_MODULE] = true;
+        for (int i = 0; i < 14; i++)
+            rig_step(&r, 1000);
+        r.quiet[0][SC_MODULE] = false;
+        rig_step(&r, 1000 + late); /* 15.000 ms is allowed */
+        CHECK(late ? r.out.requests == 0 && latched(&r.core, SC_SILENT) : r.out.transmit[0]);
+    }
+    /* A fault in the step in which the ignition goes off is still a fault */
+    rig r;
+    rig_forwarding(&r);
+    r.in.ignition = false;
+    rig_event(&r, 0, SC_CAR, SC_FRAME_STUCK, 0);
+    rig_step(&r, 1000);
+    CHECK(r.out.requests == 0 && latched(&r.core, SC_LINE_LOW));
 }
 
 static void rule7_multiplexed_frames_are_too_rare(void)
@@ -858,17 +971,31 @@ static void rule9_commands(void)
     CHECK(cc_check(&c, 1000000, true, 699999, 0, 0) == CC_OLD);
     CHECK(cc_check(&c, 1000000, true, 700000, 10, 7) == CC_CHANGE); /* 2 in 20 ms, and it starts at the car's own value */
     CHECK(cc_check(&c, 1000000, true, 700000, 9, 7) == CC_OK);
-    CHECK(cc_check(&c, 1000000, true, 700000, 9, 7) == CC_USED);
-    CHECK(cc_check(&c, 1019999, true, 1000000, 9, 7) == CC_EARLY);
     CHECK(cc_check(&c, 1020000, true, 1000000, 12, 7) == CC_CHANGE);
-    CHECK(cc_check(&c, 1020000, true, 1000000, 11, 7) == CC_OK);
-    CHECK(cc_check(&c, 1040000, true, 1040000, 8, 7) == CC_CHANGE);
-    CHECK(cc_check(&c, 1040000, true, 1040000, 9, 7) == CC_OK);
-    CHECK(cc_check(&c, 1340000, true, 1340000, 39, 0) == CC_OK); /* 300 ms later: still the same series */
-    CHECK(cc_check(&c, 1640001, true, 1640001, 39, 0) == CC_CHANGE); /* a pause: start again */
-    CHECK(cc_check(&c, 1640001, true, 1640001, 2, 0) == CC_OK);
-    CHECK(cc_check(&c, 1660001, false, 1660001, 2, 0) == CC_OFF);
-    CHECK(cc_check(&c, 1660001, true, 1660001, 4, 0) == CC_CHANGE); /* switched off in between: start again */
+    c.active = true; /* as if that call had not been made */
+    CHECK(cc_check(&c, 1020000, true, 1000000, 11, 7) == CC_OK); /* counted from the last one, 9 */
+    CHECK(cc_check(&c, 1320000, true, 1320000, 41, 0) == CC_OK); /* 300 ms later: still the same series */
+    CHECK(cc_check(&c, 1620001, true, 1620001, 41, 0) == CC_CHANGE); /* a pause: start again */
+    CHECK(cc_check(&c, 1620001, true, 1620001, 2, 0) == CC_OK);
+
+    /* Whatever the reason: after a refused command the car's own value went out, so the next command starts there */
+    for (int why = 0; why < 5; why++) {
+        cc_init(&c, &limits);
+        CHECK(cc_check(&c, 1000000, true, 1000000, 2, 0) == CC_OK && cc_check(&c, 1020000, true, 1020000, 4, 0) == CC_OK);
+        const cc_result r = why == 0   ? cc_check(&c, 1040000, false, 1040000, 5, 0)
+                            : why == 1 ? cc_check(&c, 1040000, true, 700000, 5, 0)
+                            : why == 2 ? cc_check(&c, 1040000, true, 1020000, 5, 0)
+                            : why == 3 ? cc_check(&c, 1039999, true, 1039999, 5, 0)
+                                       : cc_check(&c, 1040000, true, 1040000, 51, 0);
+        static const cc_result EXPECTED[] = {CC_OFF, CC_OLD, CC_USED, CC_EARLY, CC_RANGE};
+        CHECK(r == EXPECTED[why]);
+        CHECK(cc_check(&c, 1060000, true, 1060000, 5, 0) == CC_CHANGE); /* 1 from the last command, but 5 from the car's value */
+        CHECK(cc_check(&c, 1060000, true, 1060000, 2, 0) == CC_OK);
+    }
+    /* Switching off and on again does not shorten the time between two commands */
+    CHECK(cc_check(&c, 1060001, false, 1060001, 2, 0) == CC_OFF);
+    CHECK(cc_check(&c, 1079999, true, 1060002, 2, 0) == CC_EARLY && cc_check(&c, 1080000, true, 1060002, 2, 0) == CC_OK);
+    CHECK(cc_check(&c, 1070000, true, 1065000, 2, 0) == CC_EARLY); /* the time went backwards */
     cc_init(&c, &limits);
     CHECK(cc_check(&c, 1, true, 1, 51, 50) == CC_RANGE && cc_check(&c, 1, true, 1, -51, -50) == CC_RANGE);
     CHECK(cc_check(&c, 1, true, 1, 50, 50) == CC_OK && cc_check(&c, 20001, true, 2, -50, 0) == CC_CHANGE);
@@ -1669,7 +1796,8 @@ int main(int argc, char **argv)
         T(rule6_own_frames_are_not_a_sign_of_life), T(rule6_late_reports_do_not_hide_silence), T(rule6_three_damaged_frames),
         T(rule6_impossible_frames_are_damaged), T(rule6_bus_hangs_low), T(rule6_bypass_is_proven_after_letting_go),
         T(rule7_not_moved), T(rule7_silent_side_is_no_proof), T(rule7_the_other_link_has_to_be_proven_too), T(rule7_damaged_frame_during_the_proof),
-        T(rule7_unclear_traffic_ends_the_split),
+        T(rule7_unclear_traffic_ends_the_split), T(rule7_old_proof_is_not_kept), T(rule6_reports_that_prove_nothing),
+        T(rule6_one_step_hides_nothing),
         T(rule7_multiplexed_frames_are_too_rare), T(rule7_reports_later_than_2_ms_prove_nothing),
         T(rule7_what_counts_as_the_same_frame), T(rule7_unclear_traffic_is_no_proof_of_bypass),
         T(rule7_more_frames_than_there_is_room_for), T(rule7_one_queue_lags_behind), T(rule7_receivers_with_a_shared_lock),

@@ -34,7 +34,7 @@ static void ask(sc_state *s, uint8_t requests)
         /* a link that should stay joined is watched at once, a relay that should move gets its time first */
         l->watch = split != l->split ? l->window : s->now;
         l->split = split;
-        l->proven = l->transmit = l->stuck = false;
+        l->proven = l->transmit = l->stuck = l->damaged = l->silent = false;
         l->both = l->alone[0] = l->alone[1] = l->alone_row = l->damaged_link = 0;
         memset(l->damaged_row, 0, sizeof l->damaged_row);
         l->last_valid[0] = l->last_valid[1] = l->window;
@@ -91,7 +91,7 @@ void sc_init(sc_state *s, const sc_settings *set, uint64_t first_kick, sc_start 
 #endif
 }
 
-/* Something was missed or damaged: a missing twin proves nothing now, so a new window starts. */
+/* The proof starts again: a missing twin proves nothing now. */
 static void new_window(sc_link *l, uint64_t from)
 {
     if (l->split && l->proven)
@@ -102,6 +102,14 @@ static void new_window(sc_link *l, uint64_t from)
         l->both = 0; /* on a split link one frame on both sides is enough to end the split, so it is never forgotten */
 }
 
+/* Something was missed, late or damaged. A joined link then needs a new proof before the next split. */
+static void doubt(sc_link *l, uint64_t from)
+{
+    if (!l->split)
+        l->proven = false;
+    new_window(l, from);
+}
+
 static void take_damaged(sc_link *l, const sc_event *e)
 {
     if (!l->split || e->t < l->watch)
@@ -110,19 +118,24 @@ static void take_damaged(sc_link *l, const sc_event *e)
         l->stuck = true;
     l->damaged_row[e->side][e->own]++;
     l->damaged_link += !e->own;
+    if (l->damaged_row[e->side][e->own] >= SC_DAMAGED_FRAMES || l->damaged_link >= SC_DAMAGED_FRAMES)
+        l->damaged = true;
 }
 
 static void take_valid(const sc_state *s, sc_link *l, const sc_event *e)
 {
-    bool in_time = e->t <= s->now && s->now - e->t <= SC_LATE_US;
+    bool in_time = !s->events_lost && e->t <= s->now && s->now - e->t <= SC_LATE_US;
     l->damaged_row[e->side][e->own] = 0;
     if (e->own)
         return; /* what the board sends says nothing about the nodes on that side */
     l->damaged_link = 0;
-    if (e->t <= s->now)
+    /* Only a frame whose twin can still be found is a sign of life. Otherwise late reports would hide a joined link. */
+    if (in_time && l->n_waiting < SC_WAITING) {
+        l->silent = l->silent || (l->split && since(e->t, l->last_valid[e->side]) > silent_limit(s));
         l->last_valid[e->side] = later(l->last_valid[e->side], e->t);
-    if (!in_time)
-        new_window(l, s->now);
+    } else {
+        doubt(l, s->now);
+    }
 
     for (uint32_t i = 0; i < l->n_waiting; i++) {
         const sc_event w = l->waiting[i];
@@ -136,9 +149,7 @@ static void take_valid(const sc_state *s, sc_link *l, const sc_event *e)
             l->both++;
         return;
     }
-    if (l->n_waiting == SC_WAITING)
-        new_window(l, s->now);
-    else if (in_time)
+    if (in_time && l->n_waiting < SC_WAITING)
         l->waiting[l->n_waiting++] = *e;
 }
 
@@ -152,7 +163,7 @@ static void take_event(sc_state *s, const sc_event *e)
         take_valid(s, l, e);
         return;
     }
-    new_window(l, s->now);
+    doubt(l, s->now);
     take_damaged(l, e);
 }
 
@@ -188,15 +199,12 @@ static void judge_split(sc_state *s, unsigned n)
         let_go(s, SC_LINE_LOW, n);
         return;
     }
-    bool damaged = l->damaged_link >= SC_DAMAGED_FRAMES;
-    for (unsigned i = 0; i < 4; i++)
-        damaged = damaged || l->damaged_row[i / 2][i % 2] >= SC_DAMAGED_FRAMES;
-    if (damaged) {
+    if (l->damaged) {
         let_go(s, SC_DAMAGED, n);
         return;
     }
     for (unsigned side = 0; side < 2; side++)
-        if (since(s->now, l->last_valid[side]) > silent_limit(s)) {
+        if (l->silent || since(s->now, l->last_valid[side]) > silent_limit(s)) {
             let_go(s, l->proven ? SC_SILENT : SC_NOT_PROVEN, n);
             return;
         }
@@ -247,8 +255,8 @@ static uint16_t what_is_missing(const sc_state *s, const sc_inputs *in)
     return (uint16_t)m;
 }
 
-/* Rules 2, 4, 6 and 10: what ends a split at once. A link that is split stays so when the car drives or one 12 V input fails. */
-static void check_conditions(sc_state *s, const sc_inputs *in, uint64_t gap)
+/* Rules 2, 4 and 6: faults that end a split at once. */
+static void check_faults(sc_state *s, const sc_inputs *in, uint64_t gap)
 {
     if (!s->requests)
         return;
@@ -261,7 +269,17 @@ static void check_conditions(sc_state *s, const sc_inputs *in, uint64_t gap)
         why = SC_STEP_LATE;
     else if (!all_alive(s))
         why = SC_NOT_ALIVE;
-    else if (!in->ignition)
+    if (why)
+        let_go(s, why, SC_LINKS);
+}
+
+/* Rules 4 and 10: normal ends. A link that is split stays so when the car drives or one 12 V input fails. */
+static void check_normal_ends(sc_state *s, const sc_inputs *in)
+{
+    if (!s->requests)
+        return;
+    sc_reason why = SC_NONE;
+    if (!in->ignition)
         why = SC_IGNITION_OFF;
     else if (s->hot)
         why = SC_TOO_HOT;
@@ -363,18 +381,11 @@ sc_outputs sc_step(sc_state *s, uint64_t now, const sc_inputs *in)
     else if (in->chip_temp <= s->set.temp_limit - SC_TEMP_STEP)
         s->hot = false;
 
-    check_conditions(s, in, gap);
-    uint16_t missing = what_is_missing(s, in);
-    if (missing || gap > SC_STEP_US) {
-        s->good = false;
-    } else if (!s->good) {
-        s->good = true;
-        s->good_since = now;
-    }
-
+    check_faults(s, in, gap);
+    s->events_lost = in->events_lost;
     if (in->events_lost)
         for (unsigned n = 0; n < SC_LINKS; n++)
-            new_window(&s->link[n], now);
+            doubt(&s->link[n], now);
     for (uint32_t i = 0; i < in->n_events; i++)
         take_event(s, &in->events[i]);
     for (unsigned n = 0; n < SC_LINKS; n++) {
@@ -385,6 +396,14 @@ sc_outputs sc_step(sc_state *s, uint64_t now, const sc_inputs *in)
             judge_split(s, n);
         else
             judge_joined(s, n);
+    }
+    check_normal_ends(s, in); /* after the traffic: a fault that shows in the same step must not get lost */
+    uint16_t missing = what_is_missing(s, in);
+    if (missing || gap > SC_STEP_US) {
+        s->good = false;
+    } else if (!s->good) {
+        s->good = true;
+        s->good_since = now;
     }
     check_coil(s, in);
     if (s->requests)

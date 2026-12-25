@@ -72,10 +72,10 @@ Call `sc_step()` at least every 1 ms with the time, the pins and the received fr
 | 3 | Ends a split when it is called more than 10 ms late | The internal watchdog. Feed it right after the outputs are written, and nowhere else |
 | 4 | All conditions good for 500 ms before a split, then keeps checking | Whether the car stands still. The board cannot measure it: use a checked wheel speed frame, and take a missing one as "moving" |
 | 5, 7 | Allows transmitting after the proof, 17 ms after the request | Hold `TXEN` high while it is not allowed, also after letting go: with `RELAY_1` or `RELAY_2` stuck high the transmitters stay enabled on a joined link. One receiver per side that works on its own |
-| 6 | Everything off at once: 15 ms silence, three damaged frames, or a bus that hangs low | Count each side separately, and mark what the board itself sends. Report fragments as damaged |
+| 6 | Everything off at once: 15 ms silence, three damaged frames, or a bus that hangs low | Count each side separately, and mark what the board itself sends. Report fragments as damaged. Report each frame within 2 ms: later ones, and those that come with `events_lost`, are no sign of life, because their twin on the other side cannot be found any more |
 | 8 | At every start, before the first split | |
-| 9 | [`command_check.h`](../firmware/command_check.h): range, change per second, age, each command used once | The limits |
-| 10 | Bypass above the limit, a new split 5 °C below it | The limit. As long as it is 0, the core never splits |
+| 9 | [`command_check.h`](../firmware/command_check.h): range, change per second, age, each command used once. After a refused command the next one has to start at the car's own value again | The limits. One call for each frame that could be changed |
+| 10 | Bypass above the limit, a new split 5 °C below it | The limit. As long as it is 0, the core never splits. There is no lower limit in it, but the Pico 2 W and the fuses are specified from -20 °C |
 
 **The proof (rule 7).** Two frames are the same if ID, cycle and CRC are the same. Joined means that every frame of one cycle was heard on both sides. Split means that each side heard frames, and none of them on both. One frame on both sides ends the split. A silent side proves nothing, so the board goes back to bypass.
 
@@ -84,7 +84,7 @@ Call `sc_step()` at least every 1 ms with the time, the pins and the received fr
 
 **Choices where the rules leave room:**
 
-- **"Until the power has been off"** has to survive a reset. A reset through `RUN` erases all scratch registers of the RP2350 (datasheet, table 560), so the core gives you one byte to keep in flash. Without it, every restart ends in bypass.
+- **"Until the power has been off"** has to survive a reset. A reset through `RUN` erases all scratch registers of the RP2350 (datasheet, table 560), so the core gives you one byte to keep in flash. Without it, every restart ends in bypass. Erasing flash takes longer than a 15 ms watchdog waits: erase at the start, before that watchdog runs, and only write a byte later.
 - **The external watchdog is tested after power-on:** the core does not kick, and the Pico has to be reset within 500 ms. This also finds an open JP1 and a bad `RUN` contact. `skip_watchdog_test` turns it off.
 - **`HWOK` lost during a split stays latched, also when the engine is started.** Wish for a split only while the engine runs. During the start test it is not latched.
 
@@ -95,13 +95,13 @@ Results from the tests, with a simple model of the board (3 ms relay, no bit tim
 | Case | Result |
 | --- | --- |
 | Split of a healthy link | 14 ms without forwarding, plus the time that the nodes need |
-| Split that cannot be proven | Given up 27 ms after the request at the latest |
+| Split that cannot be proven | Given up 27 ms after the request, in the first call after that |
 | Relay falls back during a split | The board disturbs the bus for up to about 4 ms |
 | Q1 or Q2 shorted | The start test opens the link for about 7 ms, then stays in bypass |
 | Hung Pico | Joined after 23 ms with the internal watchdog, 152 ms with the external one alone |
 | 10 s of traffic recorded in a 2019 Audi Q8 | No false alarm |
 
-The tests do not show what real receivers report when two transmitters fight, how real nodes react to a split, or whether the example works on a Pico. `HWOK` stuck high, and one silent sender among many on the same side, are not noticed.
+The tests do not show what real receivers report when two transmitters fight, how real nodes react to a split, or whether the example works on a Pico. `HWOK` stuck high, and one silent sender among many on the same side, are not noticed. Any reset through `RUN` during the watchdog test counts as a pass, for example a press on a reset button.
 
 ## Flashing
 
